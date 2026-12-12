@@ -15,16 +15,22 @@ export type ActionId =
   | 'scrollPageDown'
   | 'copyUrl'
   | 'copyLinkUrl'
+  | 'copyMarkdownLink'
+  | 'goToRoot'
+  | 'goUpPath'
   | 'newTab'
   | 'closeTab'
   | 'reopenClosedTab'
   | 'duplicateTab'
   | 'previousTab'
   | 'nextTab'
+  | 'lastActiveTab'
   | 'pinTab'
   | 'muteTab'
   | 'closeOtherTabs'
+  | 'closeTabsToLeft'
   | 'closeTabsToRight'
+  | 'detachTab'
   | 'openLinkInBackground'
   | 'openLinkInForeground'
   | 'newWindow'
@@ -48,6 +54,9 @@ export const ACTION_CATALOG: readonly ActionDefinition[] = [
   { id: 'reloadTab', label: 'Reload Page', category: 'navigation' },
   { id: 'hardReload', label: 'Hard Reload (Bypass Cache)', category: 'navigation' },
   { id: 'copyUrl', label: 'Copy Page URL', category: 'navigation' },
+  { id: 'copyMarkdownLink', label: 'Copy Markdown Link', category: 'navigation' },
+  { id: 'goToRoot', label: 'Go to Site Home', category: 'navigation' },
+  { id: 'goUpPath', label: 'Go Up One URL Level', category: 'navigation' },
   { id: 'scrollTop', label: 'Scroll to Top', category: 'scroll' },
   { id: 'scrollBottom', label: 'Scroll to Bottom', category: 'scroll' },
   { id: 'scrollPageUp', label: 'Scroll Page Up', category: 'scroll' },
@@ -58,9 +67,11 @@ export const ACTION_CATALOG: readonly ActionDefinition[] = [
   { id: 'duplicateTab', label: 'Duplicate Tab', category: 'tabs' },
   { id: 'previousTab', label: 'Previous Tab', category: 'tabs' },
   { id: 'nextTab', label: 'Next Tab', category: 'tabs' },
+  { id: 'lastActiveTab', label: 'Switch to Last Active Tab', category: 'tabs' },
   { id: 'pinTab', label: 'Pin / Unpin Tab', category: 'tabs' },
   { id: 'muteTab', label: 'Mute / Unmute Tab', category: 'tabs' },
   { id: 'closeOtherTabs', label: 'Close Other Tabs', category: 'tabs' },
+  { id: 'closeTabsToLeft', label: 'Close Tabs to Left', category: 'tabs' },
   { id: 'closeTabsToRight', label: 'Close Tabs to Right', category: 'tabs' },
   {
     id: 'openLinkInBackground',
@@ -86,6 +97,7 @@ export const ACTION_CATALOG: readonly ActionDefinition[] = [
   { id: 'zoomOut', label: 'Zoom Out', category: 'navigation' },
   { id: 'zoomReset', label: 'Reset Zoom', category: 'navigation' },
   { id: 'closeWindow', label: 'Close Window', category: 'windows' },
+  { id: 'detachTab', label: 'Move Tab to New Window', category: 'windows' },
   { id: 'toggleFullscreen', label: 'Toggle Fullscreen', category: 'windows' },
 ] as const;
 

@@ -1,6 +1,7 @@
 import { browser } from 'wxt/browser';
-import { copyTextToClipboard } from '@/src/content/clipboard';
+import { copyTextToClipboard, formatMarkdownLink } from '@/src/content/clipboard';
 import { attachGestureController } from '@/src/content/gesture-controller';
+import { tryToggleElementFullscreen } from '@/src/content/fullscreen';
 import { getScrollBehavior } from '@/src/content/scroll';
 import type { ActionId } from '@/src/shared/actions';
 import {
@@ -61,6 +62,11 @@ function dispatchAction(
     return;
   }
 
+  if (actionId === 'copyMarkdownLink') {
+    void copyTextToClipboard(formatMarkdownLink(document.title, getPageUrl()));
+    return;
+  }
+
   const message: TrailcastMessage = {
     type: 'EXECUTE_ACTION',
     actionId,
@@ -112,6 +118,11 @@ export default defineContentScript({
       onAction: (actionId, linkUrl) =>
         dispatchAction(actionId, linkUrl, undefined, () => topPageUrl ?? window.location.href),
       onWheelAction: (actionId) => dispatchAction(actionId, undefined, 'wheel'),
+      onToggleFullscreen: (startX, startY, startTarget) => {
+        tryToggleElementFullscreen(startX, startY, startTarget, () =>
+          dispatchAction('toggleFullscreen'),
+        );
+      },
     });
 
     void loadSettings().then((loaded) => controller.updateSettings(loaded));

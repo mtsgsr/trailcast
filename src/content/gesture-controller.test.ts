@@ -1615,4 +1615,85 @@ describe('attachGestureController', () => {
       260,
     );
   });
+
+  it('flashes silent-action HUD confirmation for copyMarkdownLink', () => {
+    vi.useFakeTimers();
+    const flashSpy = vi.spyOn(GestureOverlay.prototype, 'flashHud');
+    const onAction = vi.fn();
+    const controller = attachGestureController({
+      initialSettings: {
+        ...DEFAULT_SETTINGS,
+        bindings: { ...DEFAULT_SETTINGS.bindings, D: 'copyMarkdownLink' },
+      },
+      onAction,
+    });
+    cleanup = controller.teardown;
+
+    document.body.dispatchEvent(
+      createPointerEvent('pointerdown', { button: 2, buttons: 2, clientX: 200, clientY: 200, bubbles: true }),
+    );
+    window.dispatchEvent(
+      createPointerEvent('pointermove', { buttons: 2, clientX: 200, clientY: 260 }),
+    );
+    window.dispatchEvent(
+      createPointerEvent('pointerup', { button: 2, buttons: 0, clientX: 200, clientY: 260 }),
+    );
+
+    expect(onAction).toHaveBeenCalledWith('copyMarkdownLink', undefined);
+    expect(flashSpy).toHaveBeenCalledWith(
+      '↓',
+      'Copy Markdown Link',
+      expect.objectContaining({ showHud: true }),
+      200,
+      260,
+    );
+  });
+
+  it('routes toggleFullscreen to onToggleFullscreen with start coordinates when provided, else falls back to onAction', () => {
+    const traceUrd = (onToggleFullscreen?: (x: number, y: number, target: EventTarget | null) => void) => {
+      const onAction = vi.fn();
+      const controller = attachGestureController({
+        initialSettings: DEFAULT_SETTINGS,
+        onAction,
+        ...(onToggleFullscreen ? { onToggleFullscreen } : {}),
+      });
+      cleanup = controller.teardown;
+
+      const video = document.createElement('video');
+      document.body.appendChild(video);
+
+      video.dispatchEvent(
+        createPointerEvent('pointerdown', {
+          button: 2,
+          buttons: 2,
+          clientX: 150,
+          clientY: 160,
+          bubbles: true,
+        }),
+      );
+      window.dispatchEvent(
+        createPointerEvent('pointermove', { buttons: 2, clientX: 150, clientY: 100 }),
+      );
+      window.dispatchEvent(
+        createPointerEvent('pointermove', { buttons: 2, clientX: 210, clientY: 100 }),
+      );
+      window.dispatchEvent(
+        createPointerEvent('pointermove', { buttons: 2, clientX: 210, clientY: 160 }),
+      );
+      window.dispatchEvent(
+        createPointerEvent('pointerup', { button: 2, buttons: 0, clientX: 210, clientY: 160 }),
+      );
+
+      controller.teardown();
+      return { onAction, video };
+    };
+
+    const onToggleFullscreen = vi.fn();
+    const first = traceUrd(onToggleFullscreen);
+    expect(onToggleFullscreen).toHaveBeenCalledWith(150, 160, first.video);
+    expect(first.onAction).not.toHaveBeenCalled();
+
+    const second = traceUrd();
+    expect(second.onAction).toHaveBeenCalledWith('toggleFullscreen', undefined);
+  });
 });

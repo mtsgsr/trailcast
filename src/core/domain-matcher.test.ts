@@ -5,6 +5,8 @@ import {
   isInjectableTab,
   isRestrictedBrowserUrl,
   normalizeDomainInput,
+  resolveParentUrl,
+  resolveSiteRootUrl,
   toggleSiteExclusion,
 } from './domain-matcher';
 
@@ -118,5 +120,53 @@ describe('toggleSiteExclusion', () => {
   it('returns changed: false for empty or restricted browser URLs', () => {
     expect(toggleSiteExclusion(undefined, [])).toEqual({ changed: false });
     expect(toggleSiteExclusion('chrome://settings', [])).toEqual({ changed: false });
+  });
+});
+
+describe('resolveSiteRootUrl', () => {
+  it('returns the origin root for deep paths, queries, hashes, and custom ports', () => {
+    expect(resolveSiteRootUrl('https://shop.example.com/market/products/notebook')).toBe(
+      'https://shop.example.com/',
+    );
+    expect(resolveSiteRootUrl('https://shop.example.com/market?q=1#top')).toBe(
+      'https://shop.example.com/',
+    );
+    expect(resolveSiteRootUrl('https://shop.example.com/?q=1')).toBe(
+      'https://shop.example.com/',
+    );
+    expect(resolveSiteRootUrl('http://localhost:3000/dashboard/settings')).toBe(
+      'http://localhost:3000/',
+    );
+  });
+
+  it('returns null when already at the root or when URL is non-web or invalid', () => {
+    expect(resolveSiteRootUrl('https://shop.example.com/')).toBeNull();
+    expect(resolveSiteRootUrl('chrome://extensions')).toBeNull();
+    expect(resolveSiteRootUrl('about:blank')).toBeNull();
+    expect(resolveSiteRootUrl('')).toBeNull();
+    expect(resolveSiteRootUrl(undefined)).toBeNull();
+  });
+});
+
+describe('resolveParentUrl', () => {
+  it('steps up one path segment at a time and strips queries and hashes', () => {
+    expect(resolveParentUrl('https://github.com/mtsgsr/trailcast/issues/12')).toBe(
+      'https://github.com/mtsgsr/trailcast/issues/',
+    );
+    expect(resolveParentUrl('https://github.com/mtsgsr/trailcast/issues/')).toBe(
+      'https://github.com/mtsgsr/trailcast/',
+    );
+    expect(resolveParentUrl('https://github.com/mtsgsr/')).toBe('https://github.com/');
+    expect(resolveParentUrl('https://shop.example.com/market/item?color=red#reviews')).toBe(
+      'https://shop.example.com/market/',
+    );
+    expect(resolveParentUrl('https://shop.example.com/?q=1')).toBe('https://shop.example.com/');
+  });
+
+  it('returns null when already at a clean root or on non-web URLs', () => {
+    expect(resolveParentUrl('https://shop.example.com/')).toBeNull();
+    expect(resolveParentUrl('chrome://settings')).toBeNull();
+    expect(resolveParentUrl('')).toBeNull();
+    expect(resolveParentUrl(undefined)).toBeNull();
   });
 });

@@ -146,17 +146,25 @@ describe('resolveGestureAction', () => {
     expect(resolveGestureAction('LU', DEFAULT_SETTINGS, false)).toBe('reopenClosedTab');
     expect(resolveGestureAction('RU', DEFAULT_SETTINGS, false)).toBe('newTab');
     expect(resolveGestureAction('RD', DEFAULT_SETTINGS, false)).toBe('reloadTab');
+    expect(resolveGestureAction('RDL', DEFAULT_SETTINGS, false)).toBe('hardReload');
     expect(resolveGestureAction('D', DEFAULT_SETTINGS, false)).toBe('scrollBottom');
     expect(resolveGestureAction('U', DEFAULT_SETTINGS, false)).toBe('scrollTop');
     expect(resolveGestureAction('DL', DEFAULT_SETTINGS, false)).toBe('closeWindow');
-    expect(resolveGestureAction('LR', DEFAULT_SETTINGS, false)).toBe('newPrivateWindow');
+    expect(resolveGestureAction('LR', DEFAULT_SETTINGS, false)).toBe('lastActiveTab');
+    expect(resolveGestureAction('RUL', DEFAULT_SETTINGS, false)).toBe('newPrivateWindow');
+    expect(resolveGestureAction('RUD', DEFAULT_SETTINGS, false)).toBe('detachTab');
     expect(resolveGestureAction('RL', DEFAULT_SETTINGS, false)).toBe('muteTab');
     expect(resolveGestureAction('UD', DEFAULT_SETTINGS, false)).toBe('copyUrl');
+    expect(resolveGestureAction('UDU', DEFAULT_SETTINGS, false)).toBe('copyMarkdownLink');
+    expect(resolveGestureAction('LD', DEFAULT_SETTINGS, false)).toBe('goToRoot');
+    expect(resolveGestureAction('LDU', DEFAULT_SETTINGS, false)).toBe('goUpPath');
+    expect(resolveGestureAction('DUL', DEFAULT_SETTINGS, false)).toBe('pinTab');
+    expect(resolveGestureAction('URD', DEFAULT_SETTINGS, false)).toBe('toggleFullscreen');
   });
 
   it('returns null for unassigned or empty sequences', () => {
     expect(resolveGestureAction('', DEFAULT_SETTINGS, false)).toBeNull();
-    expect(resolveGestureAction('LD', DEFAULT_SETTINGS, false)).toBeNull();
+    expect(resolveGestureAction('LUR', DEFAULT_SETTINGS, false)).toBeNull();
     expect(resolveGestureAction('LRUD', DEFAULT_SETTINGS, false)).toBeNull();
   });
 });

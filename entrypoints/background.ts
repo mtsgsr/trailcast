@@ -1,7 +1,17 @@
 import { browser, type Browser } from 'wxt/browser';
 import { resolveToolbarBadge } from '@/src/core/badge-state';
-import { isInjectableTab, toggleSiteExclusion } from '@/src/core/domain-matcher';
+import {
+  isInjectableTab,
+  resolveParentUrl,
+  resolveSiteRootUrl,
+  toggleSiteExclusion,
+} from '@/src/core/domain-matcher';
+import { createTabHistory } from '@/src/core/tab-history';
 import { createTabInjector } from '@/src/core/tab-injection';
+import {
+  createWindowFullscreenController,
+  type RestorableWindowState,
+} from '@/src/core/window-fullscreen';
 import { createWheelSwitchThrottle } from '@/src/core/wheel-throttle';
 import type { ActionId } from '@/src/shared/actions';
 import {
@@ -77,9 +87,21 @@ async function executeAction(
     case 'hardReload':
       if (tabId !== undefined) await browser.tabs.reload(tabId, { bypassCache: true });
       return;
+    case 'goToRoot':
+      if (tabId !== undefined) {
+        const rootUrl = resolveSiteRootUrl(tab?.url);
+        if (rootUrl) await browser.tabs.update(tabId, { url: rootUrl });
+      }
+      return;
+    case 'goUpPath':
+      if (tabId !== undefined) {
+        const parentUrl = resolveParentUrl(tab?.url);
+        if (parentUrl) await browser.tabs.update(tabId, { url: parentUrl });
+      }
+      return;
     case 'newTab':
       await browser.tabs.create(
-        tab ? { index: tab.index + 1, windowId: tab.windowId } : {},
+        tab?.windowId !== undefined ? { windowId: tab.windowId } : {},
       );
       return;
     case 'closeTab':
@@ -110,6 +132,14 @@ async function executeAction(
     case 'nextTab':
       if (tab) await switchRelativeTab(tab, 1);
       return;
+    case 'lastActiveTab':
+      if (tabId !== undefined && tab?.windowId !== undefined) {
+        const previousTabId = tabHistory.getPreviousTabId(tab.windowId, tabId);
+        if (previousTabId !== null) {
+          await browser.tabs.update(previousTabId, { active: true });
+        }
+      }
+      return;
     case 'pinTab':
       if (tabId !== undefined && tab) {
         await browser.tabs.update(tabId, { pinned: !tab.pinned });
@@ -122,6 +152,9 @@ async function executeAction(
       return;
     case 'closeOtherTabs':
       if (tab) await closeMultipleTabs(tab, (t) => t.id !== tab.id);
+      return;
+    case 'closeTabsToLeft':
+      if (tab) await closeMultipleTabs(tab, (t) => t.index < tab.index);
       return;
     case 'closeTabsToRight':
       if (tab) await closeMultipleTabs(tab, (t) => t.index > tab.index);
@@ -150,12 +183,17 @@ async function executeAction(
     case 'closeWindow':
       if (tab?.windowId !== undefined) await browser.windows.remove(tab.windowId);
       return;
+    case 'detachTab':
+      if (tabId !== undefined && tab?.windowId !== undefined) {
+        const windowTabs = await browser.tabs.query({ windowId: tab.windowId });
+        if (windowTabs.length > 1) {
+          await browser.windows.create({ tabId, focused: true });
+        }
+      }
+      return;
     case 'toggleFullscreen':
       if (tab?.windowId !== undefined) {
-        const win = await browser.windows.get(tab.windowId);
-        await browser.windows.update(tab.windowId, {
-          state: win.state === 'fullscreen' ? 'normal' : 'fullscreen',
-        });
+        await windowFullscreen.toggleFullscreen(tab.windowId);
       }
       return;
     case 'openLinkInBackground':
@@ -182,6 +220,7 @@ async function executeAction(
     case 'scrollPageDown':
     case 'copyUrl':
     case 'copyLinkUrl':
+    case 'copyMarkdownLink':
       // Handled directly in the content script for zero-latency execution and clipboard access
       return;
   }
@@ -232,7 +271,41 @@ async function syncActiveTabBadges(settings: TrailcastSettings): Promise<void> {
   );
 }
 
+const WINDOW_FULLSCREEN_SESSION_KEY = 'trailcast_window_pre_fullscreen_states';
+
+interface SessionStorageArea {
+  get: (key: string) => Promise<Record<string, unknown>>;
+  set: (items: Record<string, unknown>) => Promise<void>;
+}
+
+interface WindowsWithBoundsEvent {
+  onBoundsChanged?: {
+    addListener: (callback: (win: Browser.windows.Window) => void) => void;
+  };
+}
+
+function getSessionStorage(): SessionStorageArea | undefined {
+  return (browser.storage as unknown as { session?: SessionStorageArea }).session;
+}
+
 const wheelSwitchThrottle = createWheelSwitchThrottle();
+const tabHistory = createTabHistory();
+const windowFullscreen = createWindowFullscreenController({
+  getWindow: (windowId) => browser.windows.get(windowId),
+  updateWindowState: (windowId, state) => browser.windows.update(windowId, { state }),
+  loadStoredStates: async () => {
+    const session = getSessionStorage();
+    if (!session) return {};
+    const stored = await session.get(WINDOW_FULLSCREEN_SESSION_KEY);
+    const raw = stored[WINDOW_FULLSCREEN_SESSION_KEY];
+    return raw && typeof raw === 'object' ? (raw as Record<string, RestorableWindowState>) : {};
+  },
+  saveStoredStates: async (states) => {
+    const session = getSessionStorage();
+    if (!session) return;
+    await session.set({ [WINDOW_FULLSCREEN_SESSION_KEY]: states });
+  },
+});
 
 const tabInjector = createTabInjector({
   queryTabs: async () => {
@@ -292,6 +365,19 @@ export default defineBackground(() => {
     void syncActiveTabBadges(cachedSettings);
   });
 
+  void browser.tabs
+    .query({ active: true })
+    .then((activeTabs) => {
+      for (const tab of activeTabs) {
+        if (typeof tab.id === 'number' && typeof tab.windowId === 'number') {
+          tabHistory.recordActivated(tab.windowId, tab.id);
+        }
+      }
+    })
+    .catch(() => {
+      // Ignore query failures on restricted startup contexts
+    });
+
   subscribeSettings((updated) => {
     cachedSettings = updated;
     void syncActiveTabBadges(cachedSettings);
@@ -324,6 +410,8 @@ export default defineBackground(() => {
   });
 
   browser.tabs.onActivated?.addListener((activeInfo) => {
+    tabHistory.recordActivated(activeInfo.windowId, activeInfo.tabId);
+
     void browser.tabs
       .get(activeInfo.tabId)
       .then((tab) => syncTabBadge(activeInfo.tabId, tab.url, cachedSettings))
@@ -334,6 +422,33 @@ export default defineBackground(() => {
     void tabInjector.handleTabActivated(activeInfo.tabId).catch(() => {
       // Ignore closed or restricted tabs during rapid tab switching
     });
+  });
+
+  void browser.windows
+    .getAll()
+    .then((windows) => {
+      for (const win of windows) {
+        if (typeof win.id === 'number') {
+          void windowFullscreen.recordWindowState(win.id, win.state);
+        }
+      }
+    })
+    .catch(() => {
+      // Ignore window query errors on restricted startup contexts
+    });
+
+  (browser.windows as unknown as WindowsWithBoundsEvent).onBoundsChanged?.addListener((win) => {
+    if (typeof win.id === 'number') {
+      void windowFullscreen.recordWindowState(win.id, win.state);
+    }
+  });
+
+  browser.windows.onRemoved?.addListener((windowId) => {
+    void windowFullscreen.clearWindow(windowId);
+  });
+
+  browser.tabs.onRemoved?.addListener((tabId) => {
+    tabHistory.recordRemoved(tabId);
   });
 
   browser.tabs.onUpdated?.addListener((tabId, changeInfo, tab) => {

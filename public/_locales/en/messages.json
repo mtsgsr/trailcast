@@ -32,6 +32,15 @@
   "action_copyUrl": {
     "message": "Copy Page URL"
   },
+  "action_copyMarkdownLink": {
+    "message": "Copy Markdown Link"
+  },
+  "action_goToRoot": {
+    "message": "Go to Site Home"
+  },
+  "action_goUpPath": {
+    "message": "Go Up One URL Level"
+  },
   "action_newTab": {
     "message": "New Tab"
   },
@@ -50,6 +59,9 @@
   "action_nextTab": {
     "message": "Next Tab"
   },
+  "action_lastActiveTab": {
+    "message": "Switch to Last Active Tab"
+  },
   "action_pinTab": {
     "message": "Pin / Unpin Tab"
   },
@@ -58,6 +70,9 @@
   },
   "action_closeOtherTabs": {
     "message": "Close Other Tabs"
+  },
+  "action_closeTabsToLeft": {
+    "message": "Close Tabs to Left"
   },
   "action_closeTabsToRight": {
     "message": "Close Tabs to Right"
@@ -88,6 +103,9 @@
   },
   "action_closeWindow": {
     "message": "Close Window"
+  },
+  "action_detachTab": {
+    "message": "Move Tab to New Window"
   },
   "action_toggleFullscreen": {
     "message": "Toggle Fullscreen"

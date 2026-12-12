@@ -139,3 +139,48 @@ export function toggleSiteExclusion(
     excludedDomains: [...excludedDomains, domain],
   };
 }
+
+/**
+ * Returns the origin root URL ("https://example.com/") for an http/https page,
+ * or null when the tab is already at its root or uses a non-web protocol.
+ */
+export function resolveSiteRootUrl(rawUrl: string | undefined): string | null {
+  if (!rawUrl) return null;
+  try {
+    const parsed = new URL(rawUrl);
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+      return null;
+    }
+    const rootUrl = `${parsed.origin}/`;
+    return parsed.href === rootUrl ? null : rootUrl;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Steps up one path segment toward the origin root, stripping queries and hashes.
+ * Returns null when already at a clean root or when the URL uses a non-web protocol.
+ */
+export function resolveParentUrl(rawUrl: string | undefined): string | null {
+  if (!rawUrl) return null;
+  try {
+    const parsed = new URL(rawUrl);
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+      return null;
+    }
+
+    const segments = parsed.pathname.split('/').filter(Boolean);
+    if (segments.length === 0) {
+      const rootUrl = `${parsed.origin}/`;
+      return parsed.search || parsed.hash ? rootUrl : null;
+    }
+
+    const parentSegments = segments.slice(0, -1);
+    return parentSegments.length === 0
+      ? `${parsed.origin}/`
+      : `${parsed.origin}/${parentSegments.join('/')}/`;
+  } catch {
+    return null;
+  }
+}

@@ -26,6 +26,7 @@ const SILENT_FEEDBACK_ACTIONS = new Set<ActionId>([
   'openLinkInBackground',
   'copyUrl',
   'copyLinkUrl',
+  'copyMarkdownLink',
   'pinTab',
   'muteTab',
   'zoomIn',
@@ -41,6 +42,7 @@ export interface GestureControllerOptions {
   getViewportSize?: () => { width: number; height: number };
   onAction: (actionId: ActionId, linkUrl?: string) => void;
   onWheelAction?: (actionId: ActionId) => void;
+  onToggleFullscreen?: (startX: number, startY: number, startTarget: EventTarget | null) => void;
 }
 
 export interface GestureControllerHandle {
@@ -100,6 +102,7 @@ export function attachGestureController({
   getViewportSize = () => ({ width: window.innerWidth, height: window.innerHeight }),
   onAction,
   onWheelAction,
+  onToggleFullscreen,
 }: GestureControllerOptions): GestureControllerHandle {
   let settings: TrailcastSettings = initialSettings;
   let recognizer = new GestureRecognizer(settings.sensitivity);
@@ -123,6 +126,7 @@ export function attachGestureController({
   let lastClientX = 0;
   let lastClientY = 0;
   let startLinkUrl: string | undefined;
+  let startTarget: EventTarget | null = null;
   let rockerTriggered = false;
   let wheelTriggered = false;
   let wheelDeltaAccum = 0;
@@ -380,6 +384,7 @@ export function attachGestureController({
     trackingMode = null;
     overlayStarted = false;
     startLinkUrl = undefined;
+    startTarget = null;
     resetWheelAccum();
     recognizer.reset();
 
@@ -549,6 +554,9 @@ export function attachGestureController({
     const sequence = recognizer.getSequence();
     const activated = recognizer.isActivated();
     const linkUrl = startLinkUrl;
+    const downX = startX;
+    const downY = startY;
+    const downTarget = startTarget;
     const releaseX = lastClientX;
     const releaseY = lastClientY;
     const trailSettings = settings.trail;
@@ -594,13 +602,21 @@ export function attachGestureController({
           releaseX,
           releaseY,
         );
-        onAction(actionId, linkUrl);
+        if (actionId === 'toggleFullscreen' && onToggleFullscreen) {
+          onToggleFullscreen(downX, downY, downTarget);
+        } else {
+          onAction(actionId, linkUrl);
+        }
         return;
       }
 
       stopTracking(true);
       if (actionId) {
-        onAction(actionId, linkUrl);
+        if (actionId === 'toggleFullscreen' && onToggleFullscreen) {
+          onToggleFullscreen(downX, downY, downTarget);
+        } else {
+          onAction(actionId, linkUrl);
+        }
       }
       return;
     }
@@ -630,6 +646,7 @@ export function attachGestureController({
     lastClientX = event.clientX;
     lastClientY = event.clientY;
     startLinkUrl = extractSafeLinkUrl(event.target);
+    startTarget = event.target;
     recognizer = new GestureRecognizer(settings.sensitivity);
     recognizer.start(startX, startY);
 

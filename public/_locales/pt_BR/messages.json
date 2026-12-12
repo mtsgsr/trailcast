@@ -32,6 +32,15 @@
   "action_copyUrl": {
     "message": "Copiar URL da página"
   },
+  "action_copyMarkdownLink": {
+    "message": "Copiar link em Markdown"
+  },
+  "action_goToRoot": {
+    "message": "Ir para a página inicial"
+  },
+  "action_goUpPath": {
+    "message": "Subir um nível na URL"
+  },
   "action_newTab": {
     "message": "Nova aba"
   },
@@ -50,6 +59,9 @@
   "action_nextTab": {
     "message": "Próxima aba"
   },
+  "action_lastActiveTab": {
+    "message": "Alternar para última aba ativa"
+  },
   "action_pinTab": {
     "message": "Fixar / desafixar aba"
   },
@@ -58,6 +70,9 @@
   },
   "action_closeOtherTabs": {
     "message": "Fechar outras abas"
+  },
+  "action_closeTabsToLeft": {
+    "message": "Fechar abas à esquerda"
   },
   "action_closeTabsToRight": {
     "message": "Fechar abas à direita"
@@ -88,6 +103,9 @@
   },
   "action_closeWindow": {
     "message": "Fechar janela"
+  },
+  "action_detachTab": {
+    "message": "Mover aba para nova janela"
   },
   "action_toggleFullscreen": {
     "message": "Alternar tela cheia"

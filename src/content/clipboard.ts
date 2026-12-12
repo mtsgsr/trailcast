@@ -30,3 +30,8 @@ export async function copyTextToClipboard(text: string): Promise<boolean> {
     textarea.remove();
   }
 }
+
+export function formatMarkdownLink(title: string, url: string): string {
+  const safeTitle = title.trim().replace(/[[\]]/g, (bracket) => `\\${bracket}`);
+  return `[${safeTitle || url}](${url})`;
+}
