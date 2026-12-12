@@ -3,6 +3,16 @@ import { formatActionHudLabel } from '../shared/actions';
 import { DEFAULT_SETTINGS } from '../shared/defaults';
 import { attachGestureController } from './gesture-controller';
 
+function createPointerEvent(
+  type: 'pointerdown' | 'pointermove' | 'pointerup' | 'pointercancel',
+  init: MouseEventInit & { pointerType?: string } = {},
+): MouseEvent {
+  const { pointerType = 'mouse', ...mouseInit } = init;
+  const event = new MouseEvent(type, mouseInit);
+  Object.defineProperty(event, 'pointerType', { value: pointerType });
+  return event;
+}
+
 function traceRightUp(target: EventTarget): void {
   target.dispatchEvent(
     new MouseEvent('mousedown', { button: 2, buttons: 2, clientX: 200, clientY: 200, bubbles: true }),
@@ -22,6 +32,7 @@ describe('attachGestureController', () => {
   let cleanup: (() => void) | undefined;
 
   afterEach(() => {
+    vi.useRealTimers();
     cleanup?.();
     cleanup = undefined;
     document.body.innerHTML = '';
@@ -111,6 +122,7 @@ describe('attachGestureController', () => {
   });
 
   it('switches tabs with wheel gestures while holding right-click when enabled', () => {
+    vi.useFakeTimers();
     const onAction = vi.fn();
     const controller = attachGestureController({
       initialSettings: { ...DEFAULT_SETTINGS, wheelGestures: true },
@@ -123,8 +135,9 @@ describe('attachGestureController', () => {
     );
 
     const wheelUp = new WheelEvent('wheel', { deltaY: -100, cancelable: true });
-    const wheelDown = new WheelEvent('wheel', { deltaY: 100, cancelable: true });
     window.dispatchEvent(wheelUp);
+    vi.advanceTimersByTime(120);
+    const wheelDown = new WheelEvent('wheel', { deltaY: 100, cancelable: true });
     window.dispatchEvent(wheelDown);
 
     expect(wheelUp.defaultPrevented).toBe(true);
@@ -181,5 +194,1004 @@ describe('attachGestureController', () => {
       'Open Link in Background Tab · github.com',
     );
     expect(formatActionHudLabel('closeTab', 'github.com')).toBe('Close Tab');
+  });
+
+  it('suppresses contextmenu after rocker gesture even if right button is held longer than 250ms', () => {
+    vi.useFakeTimers();
+    const onAction = vi.fn();
+    const controller = attachGestureController({
+      initialSettings: { ...DEFAULT_SETTINGS, rockerGestures: true },
+      onAction,
+    });
+    cleanup = controller.teardown;
+
+    document.body.dispatchEvent(
+      new MouseEvent('mousedown', { button: 2, buttons: 2, clientX: 200, clientY: 200, bubbles: true }),
+    );
+    document.body.dispatchEvent(
+      new MouseEvent('mousedown', { button: 0, buttons: 3, clientX: 200, clientY: 200, bubbles: true }),
+    );
+    expect(onAction).toHaveBeenCalledWith('historyBack');
+
+    vi.advanceTimersByTime(500);
+
+    window.dispatchEvent(
+      new MouseEvent('mouseup', { button: 2, buttons: 0, clientX: 200, clientY: 200 }),
+    );
+    const contextMenuEvent = new MouseEvent('contextmenu', {
+      button: 2,
+      bubbles: true,
+      cancelable: true,
+    });
+    window.dispatchEvent(contextMenuEvent);
+    expect(contextMenuEvent.defaultPrevented).toBe(true);
+  });
+
+  it('suppresses orphaned right-release contextmenu without blocking normal right-click or keyboard menu', () => {
+    const onAction = vi.fn();
+    const controller = attachGestureController({
+      initialSettings: { ...DEFAULT_SETTINGS, rockerGestures: true },
+      onAction,
+    });
+    cleanup = controller.teardown;
+
+    // Cross-page right-release: contextmenu fires with button: 2 and no prior mousedown on this tab
+    const orphanedMenu = new MouseEvent('contextmenu', {
+      button: 2,
+      bubbles: true,
+      cancelable: true,
+    });
+    window.dispatchEvent(orphanedMenu);
+    expect(orphanedMenu.defaultPrevented).toBe(true);
+
+    // Keyboard menu key (button: 0) must still open normally
+    const keyboardMenu = new MouseEvent('contextmenu', {
+      button: 0,
+      bubbles: true,
+      cancelable: true,
+    });
+    window.dispatchEvent(keyboardMenu);
+    expect(keyboardMenu.defaultPrevented).toBe(false);
+
+    // Normal right-click (mousedown -> mouseup -> contextmenu) must still open normally
+    document.body.dispatchEvent(
+      new MouseEvent('mousedown', { button: 2, buttons: 2, clientX: 200, clientY: 200, bubbles: true }),
+    );
+    window.dispatchEvent(
+      new MouseEvent('mouseup', { button: 2, buttons: 0, clientX: 200, clientY: 200 }),
+    );
+    const normalMenu = new MouseEvent('contextmenu', {
+      button: 2,
+      bubbles: true,
+      cancelable: true,
+    });
+    window.dispatchEvent(normalMenu);
+    expect(normalMenu.defaultPrevented).toBe(false);
+  });
+
+  it('continues switching tabs on wheel ticks when a newly focused tab never saw mousedown', () => {
+    vi.useFakeTimers();
+    const onAction = vi.fn();
+    const controller = attachGestureController({
+      initialSettings: { ...DEFAULT_SETTINGS, wheelGestures: true },
+      onAction,
+    });
+    cleanup = controller.teardown;
+
+    // Newly activated tab receives wheel ticks while right button is already held (buttons: 2)
+    const tick1 = new WheelEvent('wheel', { deltaY: 100, buttons: 2, cancelable: true });
+    window.dispatchEvent(tick1);
+    vi.advanceTimersByTime(120);
+    const tick2 = new WheelEvent('wheel', { deltaY: 100, buttons: 2, cancelable: true });
+    window.dispatchEvent(tick2);
+
+    expect(tick1.defaultPrevented).toBe(true);
+    expect(tick2.defaultPrevented).toBe(true);
+    expect(onAction).toHaveBeenCalledTimes(2);
+    expect(onAction).toHaveBeenNthCalledWith(1, 'nextTab');
+    expect(onAction).toHaveBeenNthCalledWith(2, 'nextTab');
+
+    window.dispatchEvent(
+      new MouseEvent('mouseup', { button: 2, buttons: 0, clientX: 200, clientY: 200 }),
+    );
+    const releaseMenu = new MouseEvent('contextmenu', {
+      button: 2,
+      bubbles: true,
+      cancelable: true,
+    });
+    window.dispatchEvent(releaseMenu);
+    expect(releaseMenu.defaultPrevented).toBe(true);
+
+    // Normal scrolling without right button held must not trigger tab switch
+    const normalScroll = new WheelEvent('wheel', { deltaY: 100, buttons: 0, cancelable: true });
+    window.dispatchEvent(normalScroll);
+    expect(normalScroll.defaultPrevented).toBe(false);
+    expect(onAction).toHaveBeenCalledTimes(2);
+  });
+
+  it('accumulates small smooth-scroll deltas and enforces a cooldown between tab switches', () => {
+    vi.useFakeTimers();
+    const onAction = vi.fn();
+    const controller = attachGestureController({
+      initialSettings: { ...DEFAULT_SETTINGS, wheelGestures: true },
+      onAction,
+    });
+    cleanup = controller.teardown;
+
+    // Three 20px smooth-scroll events accumulate to 60px -> 1 tab switch
+    const s1 = new WheelEvent('wheel', { deltaY: 20, buttons: 2, cancelable: true });
+    const s2 = new WheelEvent('wheel', { deltaY: 20, buttons: 2, cancelable: true });
+    const s3 = new WheelEvent('wheel', { deltaY: 20, buttons: 2, cancelable: true });
+    window.dispatchEvent(s1);
+    window.dispatchEvent(s2);
+    expect(onAction).not.toHaveBeenCalled();
+
+    window.dispatchEvent(s3);
+    expect(s1.defaultPrevented).toBe(true);
+    expect(s2.defaultPrevented).toBe(true);
+    expect(s3.defaultPrevented).toBe(true);
+    expect(onAction).toHaveBeenCalledTimes(1);
+    expect(onAction).toHaveBeenNthCalledWith(1, 'nextTab');
+
+    // Burst 30ms later is absorbed by the 100ms cooldown
+    vi.advanceTimersByTime(30);
+    const burst = new WheelEvent('wheel', { deltaY: 100, buttons: 2, cancelable: true });
+    window.dispatchEvent(burst);
+    expect(burst.defaultPrevented).toBe(true);
+    expect(onAction).toHaveBeenCalledTimes(1);
+
+    // After cooldown expires, next scroll switches again
+    vi.advanceTimersByTime(120);
+    window.dispatchEvent(new WheelEvent('wheel', { deltaY: 100, buttons: 2, cancelable: true }));
+    expect(onAction).toHaveBeenCalledTimes(2);
+    expect(onAction).toHaveBeenNthCalledWith(2, 'nextTab');
+  });
+
+  it('allows repeated left clicks while holding right-click to keep going back', () => {
+    const onAction = vi.fn();
+    const controller = attachGestureController({
+      initialSettings: { ...DEFAULT_SETTINGS, rockerGestures: true },
+      onAction,
+    });
+    cleanup = controller.teardown;
+
+    document.body.dispatchEvent(
+      new MouseEvent('mousedown', { button: 2, buttons: 2, clientX: 200, clientY: 200, bubbles: true }),
+    );
+
+    for (let i = 0; i < 3; i++) {
+      document.body.dispatchEvent(
+        new MouseEvent('mousedown', { button: 0, buttons: 3, clientX: 200, clientY: 200, bubbles: true }),
+      );
+      window.dispatchEvent(
+        new MouseEvent('mouseup', { button: 0, buttons: 2, clientX: 200, clientY: 200 }),
+      );
+      const suppressedClick = new MouseEvent('click', { button: 0, bubbles: true, cancelable: true });
+      window.dispatchEvent(suppressedClick);
+      expect(suppressedClick.defaultPrevented).toBe(true);
+    }
+
+    expect(onAction).toHaveBeenCalledTimes(3);
+    expect(onAction).toHaveBeenNthCalledWith(1, 'historyBack');
+    expect(onAction).toHaveBeenNthCalledWith(2, 'historyBack');
+    expect(onAction).toHaveBeenNthCalledWith(3, 'historyBack');
+
+    window.dispatchEvent(
+      new MouseEvent('mouseup', { button: 2, buttons: 0, clientX: 200, clientY: 200 }),
+    );
+    const releaseMenu = new MouseEvent('contextmenu', {
+      button: 2,
+      bubbles: true,
+      cancelable: true,
+    });
+    window.dispatchEvent(releaseMenu);
+    expect(releaseMenu.defaultPrevented).toBe(true);
+
+    // Simulate landing on a destination page while right-click is still held: left-click still fires Back
+    const onPageAction = vi.fn();
+    const destController = attachGestureController({
+      initialSettings: { ...DEFAULT_SETTINGS, rockerGestures: true },
+      onAction: onPageAction,
+    });
+    document.body.dispatchEvent(
+      new MouseEvent('mousedown', { button: 0, buttons: 2, clientX: 200, clientY: 200, bubbles: true }),
+    );
+    expect(onPageAction).toHaveBeenCalledWith('historyBack');
+    destController.teardown();
+  });
+
+  it('allows repeated right clicks while holding left-click to keep going forward', () => {
+    vi.useFakeTimers();
+    const onAction = vi.fn();
+    const controller = attachGestureController({
+      initialSettings: { ...DEFAULT_SETTINGS, rockerGestures: true },
+      onAction,
+    });
+    cleanup = controller.teardown;
+
+    document.body.dispatchEvent(
+      new MouseEvent('mousedown', { button: 0, buttons: 1, clientX: 200, clientY: 200, bubbles: true }),
+    );
+
+    for (let i = 0; i < 2; i++) {
+      document.body.dispatchEvent(
+        new MouseEvent('mousedown', { button: 2, buttons: 3, clientX: 200, clientY: 200, bubbles: true }),
+      );
+      window.dispatchEvent(
+        new MouseEvent('mouseup', { button: 2, buttons: 1, clientX: 200, clientY: 200 }),
+      );
+      const menu = new MouseEvent('contextmenu', {
+        button: 2,
+        bubbles: true,
+        cancelable: true,
+      });
+      window.dispatchEvent(menu);
+      expect(menu.defaultPrevented).toBe(true);
+      vi.advanceTimersByTime(400);
+    }
+
+    expect(onAction).toHaveBeenCalledTimes(2);
+    expect(onAction).toHaveBeenNthCalledWith(1, 'historyForward');
+    expect(onAction).toHaveBeenNthCalledWith(2, 'historyForward');
+
+    // Final release of left button must still suppress the stray click
+    window.dispatchEvent(
+      new MouseEvent('mouseup', { button: 0, buttons: 0, clientX: 200, clientY: 200 }),
+    );
+    const finalClick = new MouseEvent('click', { button: 0, bubbles: true, cancelable: true });
+    window.dispatchEvent(finalClick);
+    expect(finalClick.defaultPrevented).toBe(true);
+  });
+
+  it('bypasses gesture tracking and keeps context menu enabled when Shift is held', () => {
+    const onAction = vi.fn();
+    const controller = attachGestureController({
+      initialSettings: DEFAULT_SETTINGS,
+      onAction,
+    });
+    cleanup = controller.teardown;
+
+    document.body.dispatchEvent(
+      new MouseEvent('mousedown', {
+        button: 2,
+        buttons: 2,
+        shiftKey: true,
+        clientX: 200,
+        clientY: 200,
+        bubbles: true,
+      }),
+    );
+    window.dispatchEvent(
+      new MouseEvent('mousemove', { buttons: 2, shiftKey: true, clientX: 260, clientY: 200 }),
+    );
+    window.dispatchEvent(
+      new MouseEvent('mousemove', { buttons: 2, shiftKey: true, clientX: 260, clientY: 140 }),
+    );
+    window.dispatchEvent(
+      new MouseEvent('mouseup', { button: 2, buttons: 0, shiftKey: true, clientX: 260, clientY: 140 }),
+    );
+
+    const contextMenuEvent = new MouseEvent('contextmenu', {
+      button: 2,
+      shiftKey: true,
+      bubbles: true,
+      cancelable: true,
+    });
+    window.dispatchEvent(contextMenuEvent);
+
+    expect(onAction).not.toHaveBeenCalled();
+    expect(contextMenuEvent.defaultPrevented).toBe(false);
+  });
+
+  it('inherits top-page domain exclusions inside subframes', () => {
+    const onAction = vi.fn();
+    const controller = attachGestureController({
+      initialSettings: {
+        ...DEFAULT_SETTINGS,
+        excludedDomains: ['canvas-app.example'],
+      },
+      getTopPageUrl: () => 'https://canvas-app.example/board',
+      onAction,
+    });
+    cleanup = controller.teardown;
+
+    traceRightUp(document.body);
+    expect(onAction).not.toHaveBeenCalled();
+  });
+
+  it('skips tiny subframes below 120px and runs in larger subframes', () => {
+    const onSmallAction = vi.fn();
+    const smallController = attachGestureController({
+      initialSettings: DEFAULT_SETTINGS,
+      isSubframe: () => true,
+      getViewportSize: () => ({ width: 80, height: 80 }),
+      onAction: onSmallAction,
+    });
+    traceRightUp(document.body);
+    smallController.teardown();
+    expect(onSmallAction).not.toHaveBeenCalled();
+
+    const onLargeAction = vi.fn();
+    const largeController = attachGestureController({
+      initialSettings: DEFAULT_SETTINGS,
+      isSubframe: () => true,
+      getViewportSize: () => ({ width: 640, height: 360 }),
+      onAction: onLargeAction,
+    });
+    cleanup = largeController.teardown;
+    traceRightUp(document.body);
+    expect(onLargeAction).toHaveBeenCalledWith('newTab', undefined);
+  });
+
+  it('inverts wheel tab-switching direction when invertWheelDirection is enabled', () => {
+    vi.useFakeTimers();
+    const onAction = vi.fn();
+    const controller = attachGestureController({
+      initialSettings: {
+        ...DEFAULT_SETTINGS,
+        wheelGestures: true,
+        invertWheelDirection: true,
+      },
+      onAction,
+    });
+    cleanup = controller.teardown;
+
+    window.dispatchEvent(new WheelEvent('wheel', { deltaY: -100, buttons: 2, cancelable: true }));
+    vi.advanceTimersByTime(120);
+    window.dispatchEvent(new WheelEvent('wheel', { deltaY: 100, buttons: 2, cancelable: true }));
+
+    expect(onAction).toHaveBeenNthCalledWith(1, 'nextTab');
+    expect(onAction).toHaveBeenNthCalledWith(2, 'previousTab');
+  });
+
+  it('never intercepts right-click or contextmenu on excluded domains even with rocker and wheel enabled', () => {
+    const onAction = vi.fn();
+    const controller = attachGestureController({
+      initialSettings: {
+        ...DEFAULT_SETTINGS,
+        rockerGestures: true,
+        wheelGestures: true,
+        excludedDomains: ['localhost'],
+      },
+      onAction,
+    });
+    cleanup = controller.teardown;
+
+    document.body.dispatchEvent(
+      new MouseEvent('mousedown', { button: 2, buttons: 2, clientX: 200, clientY: 200, bubbles: true }),
+    );
+    window.dispatchEvent(
+      new MouseEvent('mouseup', { button: 2, buttons: 0, clientX: 200, clientY: 200 }),
+    );
+    const menuEvent = new MouseEvent('contextmenu', {
+      button: 2,
+      bubbles: true,
+      cancelable: true,
+    });
+    window.dispatchEvent(menuEvent);
+
+    expect(onAction).not.toHaveBeenCalled();
+    expect(menuEvent.defaultPrevented).toBe(false);
+  });
+
+  it('supports configurable bypass modifiers (alt, ctrl, none) across strokes and rockers', () => {
+    const onAltAction = vi.fn();
+    const altController = attachGestureController({
+      initialSettings: {
+        ...DEFAULT_SETTINGS,
+        rockerGestures: true,
+        bypassModifier: 'alt',
+      },
+      onAction: onAltAction,
+    });
+
+    document.body.dispatchEvent(
+      new MouseEvent('mousedown', {
+        button: 2,
+        buttons: 2,
+        altKey: true,
+        clientX: 200,
+        clientY: 200,
+        bubbles: true,
+      }),
+    );
+    document.body.dispatchEvent(
+      new MouseEvent('mousedown', {
+        button: 0,
+        buttons: 3,
+        altKey: true,
+        clientX: 200,
+        clientY: 200,
+        bubbles: true,
+      }),
+    );
+    const altMenu = new MouseEvent('contextmenu', {
+      button: 2,
+      altKey: true,
+      bubbles: true,
+      cancelable: true,
+    });
+    window.dispatchEvent(altMenu);
+    altController.teardown();
+
+    expect(onAltAction).not.toHaveBeenCalled();
+    expect(altMenu.defaultPrevented).toBe(false);
+
+    const onCtrlAction = vi.fn();
+    const ctrlController = attachGestureController({
+      initialSettings: {
+        ...DEFAULT_SETTINGS,
+        bypassModifier: 'ctrl',
+      },
+      onAction: onCtrlAction,
+    });
+    document.body.dispatchEvent(
+      new MouseEvent('mousedown', {
+        button: 2,
+        buttons: 2,
+        ctrlKey: true,
+        clientX: 200,
+        clientY: 200,
+        bubbles: true,
+      }),
+    );
+    window.dispatchEvent(
+      new MouseEvent('mousemove', { buttons: 2, ctrlKey: true, clientX: 260, clientY: 200 }),
+    );
+    window.dispatchEvent(
+      new MouseEvent('mousemove', { buttons: 2, ctrlKey: true, clientX: 260, clientY: 140 }),
+    );
+    window.dispatchEvent(
+      new MouseEvent('mouseup', { button: 2, buttons: 0, ctrlKey: true, clientX: 260, clientY: 140 }),
+    );
+    ctrlController.teardown();
+    expect(onCtrlAction).not.toHaveBeenCalled();
+
+    const onNoneAction = vi.fn();
+    const noneController = attachGestureController({
+      initialSettings: {
+        ...DEFAULT_SETTINGS,
+        bypassModifier: 'none',
+      },
+      onAction: onNoneAction,
+    });
+    cleanup = noneController.teardown;
+    document.body.dispatchEvent(
+      new MouseEvent('mousedown', {
+        button: 2,
+        buttons: 2,
+        shiftKey: true,
+        clientX: 200,
+        clientY: 200,
+        bubbles: true,
+      }),
+    );
+    window.dispatchEvent(
+      new MouseEvent('mousemove', { buttons: 2, shiftKey: true, clientX: 260, clientY: 200 }),
+    );
+    window.dispatchEvent(
+      new MouseEvent('mousemove', { buttons: 2, shiftKey: true, clientX: 260, clientY: 140 }),
+    );
+    window.dispatchEvent(
+      new MouseEvent('mouseup', { button: 2, buttons: 0, shiftKey: true, clientX: 260, clientY: 140 }),
+    );
+    expect(onNoneAction).toHaveBeenCalledWith('newTab', undefined);
+  });
+
+  it('tracks pointer-only strokes when a canvas calls preventDefault on pointerdown', () => {
+    const onAction = vi.fn();
+    const controller = attachGestureController({
+      initialSettings: DEFAULT_SETTINGS,
+      onAction,
+    });
+    cleanup = controller.teardown;
+
+    const canvas = document.createElement('canvas');
+    canvas.addEventListener('pointerdown', (event) => event.preventDefault());
+    document.body.appendChild(canvas);
+
+    canvas.dispatchEvent(
+      createPointerEvent('pointerdown', {
+        button: 2,
+        buttons: 2,
+        clientX: 200,
+        clientY: 200,
+        bubbles: true,
+        cancelable: true,
+      }),
+    );
+    window.dispatchEvent(
+      createPointerEvent('pointermove', { buttons: 2, clientX: 260, clientY: 200 }),
+    );
+    window.dispatchEvent(
+      createPointerEvent('pointermove', { buttons: 2, clientX: 260, clientY: 140 }),
+    );
+    window.dispatchEvent(
+      createPointerEvent('pointerup', { button: 2, buttons: 0, clientX: 260, clientY: 140 }),
+    );
+
+    const contextMenuEvent = new MouseEvent('contextmenu', {
+      button: 2,
+      bubbles: true,
+      cancelable: true,
+    });
+    window.dispatchEvent(contextMenuEvent);
+
+    expect(onAction).toHaveBeenCalledWith('newTab', undefined);
+    expect(contextMenuEvent.defaultPrevented).toBe(true);
+  });
+
+  it('preserves site contextmenu on plain right-click when canvas calls preventDefault on pointerdown', () => {
+    const onAction = vi.fn();
+    const controller = attachGestureController({
+      initialSettings: DEFAULT_SETTINGS,
+      onAction,
+    });
+    cleanup = controller.teardown;
+
+    const canvas = document.createElement('canvas');
+    canvas.addEventListener('pointerdown', (event) => event.preventDefault());
+    document.body.appendChild(canvas);
+
+    canvas.dispatchEvent(
+      createPointerEvent('pointerdown', {
+        button: 2,
+        buttons: 2,
+        clientX: 200,
+        clientY: 200,
+        bubbles: true,
+        cancelable: true,
+      }),
+    );
+    window.dispatchEvent(
+      createPointerEvent('pointerup', { button: 2, buttons: 0, clientX: 200, clientY: 200 }),
+    );
+
+    const contextMenuEvent = new MouseEvent('contextmenu', {
+      button: 2,
+      bubbles: true,
+      cancelable: true,
+    });
+    window.dispatchEvent(contextMenuEvent);
+
+    expect(onAction).not.toHaveBeenCalled();
+    expect(contextMenuEvent.defaultPrevented).toBe(false);
+  });
+
+  it('does not double-fire or trip double-right-click when both pointer and compatibility mouse events fire', () => {
+    const onAction = vi.fn();
+    const controller = attachGestureController({
+      initialSettings: DEFAULT_SETTINGS,
+      onAction,
+    });
+
+    document.body.dispatchEvent(
+      createPointerEvent('pointerdown', {
+        button: 2,
+        buttons: 2,
+        clientX: 200,
+        clientY: 200,
+        bubbles: true,
+      }),
+    );
+    document.body.dispatchEvent(
+      new MouseEvent('mousedown', { button: 2, buttons: 2, clientX: 200, clientY: 200, bubbles: true }),
+    );
+    window.dispatchEvent(
+      createPointerEvent('pointermove', { buttons: 2, clientX: 260, clientY: 200 }),
+    );
+    window.dispatchEvent(
+      new MouseEvent('mousemove', { buttons: 2, clientX: 260, clientY: 200 }),
+    );
+    window.dispatchEvent(
+      createPointerEvent('pointermove', { buttons: 2, clientX: 260, clientY: 140 }),
+    );
+    window.dispatchEvent(
+      new MouseEvent('mousemove', { buttons: 2, clientX: 260, clientY: 140 }),
+    );
+    window.dispatchEvent(
+      createPointerEvent('pointerup', { button: 2, buttons: 0, clientX: 260, clientY: 140 }),
+    );
+    window.dispatchEvent(
+      new MouseEvent('mouseup', { button: 2, buttons: 0, clientX: 260, clientY: 140 }),
+    );
+    controller.teardown();
+
+    expect(onAction).toHaveBeenCalledTimes(1);
+    expect(onAction).toHaveBeenCalledWith('newTab', undefined);
+
+    const doubleClickController = attachGestureController({
+      initialSettings: { ...DEFAULT_SETTINGS, doubleRightClickContextMenu: true },
+      onAction: vi.fn(),
+    });
+    cleanup = doubleClickController.teardown;
+
+    document.body.dispatchEvent(
+      createPointerEvent('pointerdown', {
+        button: 2,
+        buttons: 2,
+        clientX: 200,
+        clientY: 200,
+        bubbles: true,
+      }),
+    );
+    document.body.dispatchEvent(
+      new MouseEvent('mousedown', { button: 2, buttons: 2, clientX: 200, clientY: 200, bubbles: true }),
+    );
+    window.dispatchEvent(
+      createPointerEvent('pointerup', { button: 2, buttons: 0, clientX: 200, clientY: 200 }),
+    );
+    window.dispatchEvent(
+      new MouseEvent('mouseup', { button: 2, buttons: 0, clientX: 200, clientY: 200 }),
+    );
+    const contextMenuEvent = new MouseEvent('contextmenu', {
+      button: 2,
+      bubbles: true,
+      cancelable: true,
+    });
+    window.dispatchEvent(contextMenuEvent);
+
+    expect(contextMenuEvent.defaultPrevented).toBe(true);
+  });
+
+  it('ignores non-mouse pointer types such as pen and touch', () => {
+    const onAction = vi.fn();
+    const controller = attachGestureController({
+      initialSettings: DEFAULT_SETTINGS,
+      onAction,
+    });
+    cleanup = controller.teardown;
+
+    for (const pointerType of ['pen', 'touch']) {
+      document.body.dispatchEvent(
+        createPointerEvent('pointerdown', {
+          pointerType,
+          button: 2,
+          buttons: 2,
+          clientX: 200,
+          clientY: 200,
+          bubbles: true,
+        }),
+      );
+      window.dispatchEvent(
+        createPointerEvent('pointermove', { pointerType, buttons: 2, clientX: 260, clientY: 200 }),
+      );
+      window.dispatchEvent(
+        createPointerEvent('pointermove', { pointerType, buttons: 2, clientX: 260, clientY: 140 }),
+      );
+      window.dispatchEvent(
+        createPointerEvent('pointerup', {
+          pointerType,
+          button: 2,
+          buttons: 0,
+          clientX: 260,
+          clientY: 140,
+        }),
+      );
+    }
+
+    expect(onAction).not.toHaveBeenCalled();
+  });
+
+  it('supports pointer-only repeated rocker gestures without double-firing on compatibility mousedown', () => {
+    vi.useFakeTimers();
+    const onBackAction = vi.fn();
+    const backController = attachGestureController({
+      initialSettings: { ...DEFAULT_SETTINGS, rockerGestures: true },
+      onAction: onBackAction,
+    });
+
+    document.body.dispatchEvent(
+      createPointerEvent('pointerdown', {
+        button: 2,
+        buttons: 2,
+        clientX: 200,
+        clientY: 200,
+        bubbles: true,
+      }),
+    );
+    // Chorded click arrives as pointermove(buttons: 3); even if compatibility mousedown fires, Back runs once
+    window.dispatchEvent(
+      createPointerEvent('pointermove', { button: 0, buttons: 3, clientX: 200, clientY: 200 }),
+    );
+    document.body.dispatchEvent(
+      new MouseEvent('mousedown', { button: 0, buttons: 3, clientX: 200, clientY: 200, bubbles: true }),
+    );
+    window.dispatchEvent(
+      createPointerEvent('pointermove', { button: 0, buttons: 2, clientX: 200, clientY: 200 }),
+    );
+    window.dispatchEvent(
+      createPointerEvent('pointermove', { button: 0, buttons: 3, clientX: 200, clientY: 200 }),
+    );
+    window.dispatchEvent(
+      createPointerEvent('pointerup', { button: 2, buttons: 0, clientX: 200, clientY: 200 }),
+    );
+
+    const backMenu = new MouseEvent('contextmenu', {
+      button: 2,
+      bubbles: true,
+      cancelable: true,
+    });
+    window.dispatchEvent(backMenu);
+    backController.teardown();
+
+    expect(onBackAction).toHaveBeenCalledTimes(2);
+    expect(onBackAction).toHaveBeenNthCalledWith(1, 'historyBack');
+    expect(onBackAction).toHaveBeenNthCalledWith(2, 'historyBack');
+    expect(backMenu.defaultPrevented).toBe(true);
+
+    const onForwardAction = vi.fn();
+    const forwardController = attachGestureController({
+      initialSettings: { ...DEFAULT_SETTINGS, rockerGestures: true },
+      onAction: onForwardAction,
+    });
+    cleanup = forwardController.teardown;
+
+    document.body.dispatchEvent(
+      createPointerEvent('pointerdown', {
+        button: 0,
+        buttons: 1,
+        clientX: 200,
+        clientY: 200,
+        bubbles: true,
+      }),
+    );
+
+    for (let i = 0; i < 2; i++) {
+      window.dispatchEvent(
+        createPointerEvent('pointermove', { button: 2, buttons: 3, clientX: 200, clientY: 200 }),
+      );
+      window.dispatchEvent(
+        createPointerEvent('pointermove', { button: 2, buttons: 1, clientX: 200, clientY: 200 }),
+      );
+      const forwardMenu = new MouseEvent('contextmenu', {
+        button: 2,
+        bubbles: true,
+        cancelable: true,
+      });
+      window.dispatchEvent(forwardMenu);
+      expect(forwardMenu.defaultPrevented).toBe(true);
+      vi.advanceTimersByTime(400);
+    }
+
+    window.dispatchEvent(
+      createPointerEvent('pointerup', { button: 0, buttons: 0, clientX: 200, clientY: 200 }),
+    );
+    const finalClick = new MouseEvent('click', { button: 0, bubbles: true, cancelable: true });
+    window.dispatchEvent(finalClick);
+
+    expect(onForwardAction).toHaveBeenCalledTimes(2);
+    expect(onForwardAction).toHaveBeenNthCalledWith(1, 'historyForward');
+    expect(onForwardAction).toHaveBeenNthCalledWith(2, 'historyForward');
+    expect(finalClick.defaultPrevented).toBe(true);
+  });
+
+  it('blocks canvas pointer and mouse drag events while Trailcast tracks a right-drag gesture', () => {
+    const onAction = vi.fn();
+    const controller = attachGestureController({
+      initialSettings: DEFAULT_SETTINGS,
+      onAction,
+    });
+    cleanup = controller.teardown;
+
+    const canvas = document.createElement('canvas');
+    const onPointerDown = vi.fn();
+    const onMouseDown = vi.fn();
+    const onPointerMove = vi.fn();
+    const onMouseMove = vi.fn();
+    const onPointerUp = vi.fn();
+    const onMouseUp = vi.fn();
+    const onContextMenu = vi.fn();
+    canvas.addEventListener('pointerdown', onPointerDown);
+    canvas.addEventListener('mousedown', onMouseDown);
+    canvas.addEventListener('pointermove', onPointerMove);
+    canvas.addEventListener('mousemove', onMouseMove);
+    canvas.addEventListener('pointerup', onPointerUp);
+    canvas.addEventListener('mouseup', onMouseUp);
+    canvas.addEventListener('contextmenu', onContextMenu);
+    document.body.appendChild(canvas);
+
+    canvas.dispatchEvent(
+      createPointerEvent('pointerdown', {
+        button: 2,
+        buttons: 2,
+        clientX: 200,
+        clientY: 200,
+        bubbles: true,
+        cancelable: true,
+      }),
+    );
+    canvas.dispatchEvent(
+      new MouseEvent('mousedown', {
+        button: 2,
+        buttons: 2,
+        clientX: 200,
+        clientY: 200,
+        bubbles: true,
+        cancelable: true,
+      }),
+    );
+    canvas.dispatchEvent(
+      createPointerEvent('pointermove', {
+        buttons: 2,
+        clientX: 260,
+        clientY: 200,
+        bubbles: true,
+        cancelable: true,
+      }),
+    );
+    canvas.dispatchEvent(
+      new MouseEvent('mousemove', {
+        buttons: 2,
+        clientX: 260,
+        clientY: 200,
+        bubbles: true,
+        cancelable: true,
+      }),
+    );
+    canvas.dispatchEvent(
+      createPointerEvent('pointermove', {
+        buttons: 2,
+        clientX: 260,
+        clientY: 140,
+        bubbles: true,
+        cancelable: true,
+      }),
+    );
+    canvas.dispatchEvent(
+      new MouseEvent('mousemove', {
+        buttons: 2,
+        clientX: 260,
+        clientY: 140,
+        bubbles: true,
+        cancelable: true,
+      }),
+    );
+    canvas.dispatchEvent(
+      createPointerEvent('pointerup', {
+        button: 2,
+        buttons: 0,
+        clientX: 260,
+        clientY: 140,
+        bubbles: true,
+        cancelable: true,
+      }),
+    );
+    canvas.dispatchEvent(
+      new MouseEvent('mouseup', {
+        button: 2,
+        buttons: 0,
+        clientX: 260,
+        clientY: 140,
+        bubbles: true,
+        cancelable: true,
+      }),
+    );
+    const contextMenuEvent = new MouseEvent('contextmenu', {
+      button: 2,
+      bubbles: true,
+      cancelable: true,
+    });
+    canvas.dispatchEvent(contextMenuEvent);
+
+    expect(onAction).toHaveBeenCalledTimes(1);
+    expect(onAction).toHaveBeenCalledWith('newTab', undefined);
+    expect(contextMenuEvent.defaultPrevented).toBe(true);
+    expect(onPointerDown).not.toHaveBeenCalled();
+    expect(onMouseDown).not.toHaveBeenCalled();
+    expect(onPointerMove).not.toHaveBeenCalled();
+    expect(onMouseMove).not.toHaveBeenCalled();
+    expect(onPointerUp).not.toHaveBeenCalled();
+    expect(onMouseUp).not.toHaveBeenCalled();
+    expect(onContextMenu).not.toHaveBeenCalled();
+  });
+
+  it('allows normal left-drag and bypass-modifier right-drag events to reach the canvas untouched', () => {
+    const onAction = vi.fn();
+    const controller = attachGestureController({
+      initialSettings: { ...DEFAULT_SETTINGS, rockerGestures: true },
+      onAction,
+    });
+    cleanup = controller.teardown;
+
+    const canvas = document.createElement('canvas');
+    const onPointerDown = vi.fn();
+    const onMouseDown = vi.fn();
+    const onPointerMove = vi.fn();
+    const onPointerUp = vi.fn();
+    canvas.addEventListener('pointerdown', onPointerDown);
+    canvas.addEventListener('mousedown', onMouseDown);
+    canvas.addEventListener('pointermove', onPointerMove);
+    canvas.addEventListener('pointerup', onPointerUp);
+    document.body.appendChild(canvas);
+
+    canvas.dispatchEvent(
+      createPointerEvent('pointerdown', {
+        button: 0,
+        buttons: 1,
+        clientX: 200,
+        clientY: 200,
+        bubbles: true,
+      }),
+    );
+    canvas.dispatchEvent(
+      new MouseEvent('mousedown', {
+        button: 0,
+        buttons: 1,
+        clientX: 200,
+        clientY: 200,
+        bubbles: true,
+      }),
+    );
+    canvas.dispatchEvent(
+      createPointerEvent('pointermove', {
+        buttons: 1,
+        clientX: 260,
+        clientY: 200,
+        bubbles: true,
+      }),
+    );
+    canvas.dispatchEvent(
+      createPointerEvent('pointerup', {
+        button: 0,
+        buttons: 0,
+        clientX: 260,
+        clientY: 200,
+        bubbles: true,
+      }),
+    );
+
+    expect(onPointerDown).toHaveBeenCalledTimes(1);
+    expect(onMouseDown).toHaveBeenCalledTimes(1);
+    expect(onPointerMove).toHaveBeenCalledTimes(1);
+    expect(onPointerUp).toHaveBeenCalledTimes(1);
+
+    vi.clearAllMocks();
+
+    canvas.dispatchEvent(
+      createPointerEvent('pointerdown', {
+        button: 2,
+        buttons: 2,
+        shiftKey: true,
+        clientX: 200,
+        clientY: 200,
+        bubbles: true,
+      }),
+    );
+    canvas.dispatchEvent(
+      new MouseEvent('mousedown', {
+        button: 2,
+        buttons: 2,
+        shiftKey: true,
+        clientX: 200,
+        clientY: 200,
+        bubbles: true,
+      }),
+    );
+    canvas.dispatchEvent(
+      createPointerEvent('pointermove', {
+        buttons: 2,
+        shiftKey: true,
+        clientX: 260,
+        clientY: 200,
+        bubbles: true,
+      }),
+    );
+    canvas.dispatchEvent(
+      createPointerEvent('pointerup', {
+        button: 2,
+        buttons: 0,
+        shiftKey: true,
+        clientX: 260,
+        clientY: 200,
+        bubbles: true,
+      }),
+    );
+
+    expect(onPointerDown).toHaveBeenCalledTimes(1);
+    expect(onMouseDown).toHaveBeenCalledTimes(1);
+    expect(onPointerMove).toHaveBeenCalledTimes(1);
+    expect(onPointerUp).toHaveBeenCalledTimes(1);
+    expect(onAction).not.toHaveBeenCalled();
   });
 });
