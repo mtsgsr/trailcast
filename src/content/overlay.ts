@@ -1,3 +1,8 @@
+import {
+  buildTrailGeometry,
+  parseGestureSequence,
+  TRAIL_VIEWBOX_SIZE,
+} from '../core/trail-geometry';
 import type { TrailAppearance } from '../shared/defaults';
 import { t } from '../shared/i18n';
 
@@ -7,6 +12,32 @@ interface Point {
 }
 
 const OVERLAY_ATTR = 'data-trailcast-overlay';
+const NON_CONTAINER_TAGS = new Set([
+  'VIDEO',
+  'IMG',
+  'IFRAME',
+  'CANVAS',
+  'SVG',
+  'EMBED',
+  'OBJECT',
+]);
+
+type PopoverHostElement = HTMLDivElement & {
+  showPopover?: () => void;
+  hidePopover?: () => void;
+};
+
+function getFullscreenElement(): Element | null {
+  return (
+    document.fullscreenElement ??
+    (document as Document & { webkitFullscreenElement?: Element | null }).webkitFullscreenElement ??
+    null
+  );
+}
+
+function canHostChildOverlay(element: Element): boolean {
+  return !NON_CONTAINER_TAGS.has(element.tagName);
+}
 
 const OVERLAY_CSS = `
   :host {
@@ -60,6 +91,9 @@ const OVERLAY_CSS = `
     transform: translate(-50%, -50%) scale(1);
   }
   .tc-arrows {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     font-size: 16px;
     font-weight: 700;
     letter-spacing: 0.08em;
@@ -97,10 +131,118 @@ const OVERLAY_CSS = `
   .tc-label.tc-unassigned {
     color: #a1a1aa;
   }
+  @keyframes tc-trail-dot {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+  @keyframes tc-trail-draw {
+    from { stroke-dashoffset: var(--tc-draw-from, 1); }
+    to { stroke-dashoffset: 0; }
+  }
+  @keyframes tc-trail-head-enter {
+    0% { opacity: 0; transform: translate(var(--tc-head-x, 0px), var(--tc-head-y, 0px)); }
+    25% { opacity: 1; }
+    100% { opacity: 1; transform: translate(0px, 0px); }
+  }
+  @keyframes tc-trail-head-slide {
+    from { transform: translate(var(--tc-head-x, 0px), var(--tc-head-y, 0px)); }
+    to { transform: translate(0px, 0px); }
+  }
+  .tc-trail-dot {
+    animation: tc-trail-dot 120ms ease-out both;
+  }
+  .tc-trail-stroke {
+    stroke-dasharray: 1;
+    animation: tc-trail-draw 240ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+  .tc-trail-head {
+    animation: tc-trail-head-enter 240ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+  .tc-trail-head-slide {
+    animation: tc-trail-head-slide 240ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .tc-trail-dot,
+    .tc-trail-stroke,
+    .tc-trail-head,
+    .tc-trail-head-slide {
+      animation: none;
+    }
+  }
 `;
 
 function clampNumber(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
+}
+
+const SVG_NS = 'http://www.w3.org/2000/svg';
+
+/**
+ * Builds an inline SVG mini-trail element for the live HUD when `badge` represents
+ * a gesture sequence; returns null for plain status badges ("Paused", "Pinned", "×").
+ */
+export function createHudTrailSvg(
+  badge: string,
+  dotColor: string,
+  size: number,
+  animateEntrance = true,
+): SVGSVGElement | null {
+  const sequence = parseGestureSequence(badge);
+  if (!sequence) return null;
+
+  const geometry = buildTrailGeometry(sequence);
+  if (!geometry) return null;
+
+  const svg = document.createElementNS(SVG_NS, 'svg');
+  svg.setAttribute('viewBox', `0 0 ${TRAIL_VIEWBOX_SIZE} ${TRAIL_VIEWBOX_SIZE}`);
+  svg.setAttribute('width', String(size));
+  svg.setAttribute('height', String(size));
+  svg.setAttribute('fill', 'none');
+  svg.setAttribute('aria-hidden', 'true');
+
+  const dot = document.createElementNS(SVG_NS, 'circle');
+  dot.setAttribute('cx', String(geometry.start.x));
+  dot.setAttribute('cy', String(geometry.start.y));
+  dot.setAttribute('r', '2.1');
+  dot.setAttribute('fill', dotColor);
+  if (animateEntrance) {
+    dot.setAttribute('class', 'tc-trail-dot');
+  }
+
+  const drawFrom = animateEntrance ? 1 : Number((1 / sequence.length).toFixed(2));
+  const headFromX = Math.round((geometry.beforeEnd.x - geometry.end.x) * 100) / 100;
+  const headFromY = Math.round((geometry.beforeEnd.y - geometry.end.y) * 100) / 100;
+
+  const createStrokePath = (
+    d: string,
+    className: string | null,
+    withPathLength = false,
+  ): SVGPathElement => {
+    const path = document.createElementNS(SVG_NS, 'path');
+    path.setAttribute('d', d);
+    path.setAttribute('stroke', '#ffffff');
+    path.setAttribute('stroke-width', '2.2');
+    path.setAttribute('stroke-linecap', 'round');
+    path.setAttribute('stroke-linejoin', 'round');
+    if (withPathLength) {
+      path.setAttribute('pathLength', '1');
+      path.style.setProperty('--tc-draw-from', String(drawFrom));
+    } else {
+      path.style.setProperty('--tc-head-x', `${headFromX}px`);
+      path.style.setProperty('--tc-head-y', `${headFromY}px`);
+    }
+    if (className) {
+      path.setAttribute('class', className);
+    }
+    return path;
+  };
+
+  svg.append(
+    dot,
+    createStrokePath(geometry.pathData, 'tc-trail-stroke', true),
+    createStrokePath(geometry.arrowData, animateEntrance ? 'tc-trail-head' : 'tc-trail-head-slide'),
+  );
+  return svg;
 }
 
 export class GestureOverlay {
@@ -114,6 +256,7 @@ export class GestureOverlay {
   private labelEl: HTMLSpanElement | null = null;
 
   private appearance: TrailAppearance | null = null;
+  private hudVisible = false;
   private lastDrawnPoint: Point | null = null;
   private pendingPoints: Point[] = [];
   private rafId: number | null = null;
@@ -127,16 +270,17 @@ export class GestureOverlay {
     if (!mountTarget) return;
 
     // Remove any orphaned overlay left by a previous extension instance across worlds.
-    mountTarget
+    document
       .querySelectorAll(`[${OVERLAY_ATTR}="true"]`)
       .forEach((staleNode) => staleNode.remove());
 
     this.appearance = appearance;
 
-    const host = document.createElement('div');
+    const host = document.createElement('div') as PopoverHostElement;
     host.setAttribute(OVERLAY_ATTR, 'true');
+    // Explicitly clear User-Agent `[popover]` defaults (centered auto-margin, inset, border, backdrop).
     host.style.cssText =
-      'position:fixed;inset:0;pointer-events:none;z-index:2147483647;margin:0;padding:0;';
+      'position:fixed;inset:0;width:100vw;height:100vh;max-width:none;max-height:none;pointer-events:none;z-index:2147483647;margin:0;padding:0;border:0;background:transparent;overflow:visible;';
 
     // Closed Shadow DOM isolates Trailcast's canvas and HUD from host page stylesheets.
     const shadow = host.attachShadow({ mode: 'closed' });
@@ -205,10 +349,11 @@ export class GestureOverlay {
     }
 
     shadow.append(style, root);
-    mountTarget.appendChild(host);
+    this.mountHost(host, mountTarget);
 
     this.host = host;
     this.root = root;
+    this.hudVisible = false;
     this.lastDrawnPoint = { x, y };
     this.pendingPoints = [];
   }
@@ -225,11 +370,24 @@ export class GestureOverlay {
     if (!this.hud || !this.arrowsEl || !this.labelEl || !this.dotEl) return;
 
     if (!arrows) {
+      this.hudVisible = false;
       this.hud.classList.remove('tc-visible');
       return;
     }
 
-    this.arrowsEl.textContent = arrows;
+    const size = this.appearance?.hudPosition === 'center' ? 36 : 22;
+    const trailSvg = createHudTrailSvg(
+      arrows,
+      this.appearance?.color ?? '#E11D48',
+      size,
+      !this.hudVisible,
+    );
+    this.hudVisible = true;
+    if (trailSvg) {
+      this.arrowsEl.replaceChildren(trailSvg);
+    } else {
+      this.arrowsEl.textContent = arrows;
+    }
     if (actionLabel) {
       this.labelEl.textContent = actionLabel;
       this.labelEl.classList.remove('tc-unassigned');
@@ -327,6 +485,7 @@ export class GestureOverlay {
     this.pendingPoints = [];
     this.lastDrawnPoint = null;
     this.appearance = null;
+    this.hudVisible = false;
 
     if (this.canvas) {
       // Zeroing canvas dimensions releases the GPU backing buffer immediately when idle.
@@ -343,9 +502,42 @@ export class GestureOverlay {
     this.root = null;
 
     if (this.host) {
+      const popoverHost = this.host as PopoverHostElement;
+      if (popoverHost.hasAttribute('popover') && typeof popoverHost.hidePopover === 'function') {
+        try {
+          popoverHost.hidePopover();
+        } catch {
+          // Ignore if popover was already hidden or detached
+        }
+      }
       this.host.remove();
       this.host = null;
     }
+  }
+
+  private mountHost(host: PopoverHostElement, mountTarget: HTMLElement): void {
+    const fullscreenEl = getFullscreenElement();
+    if (fullscreenEl) {
+      if (typeof host.showPopover === 'function') {
+        try {
+          // Promoting to the Top Layer keeps trails visible above fullscreen <video> and <iframe> elements.
+          host.setAttribute('popover', 'manual');
+          mountTarget.appendChild(host);
+          host.showPopover();
+          return;
+        } catch {
+          host.removeAttribute('popover');
+          host.remove();
+        }
+      }
+
+      if (canHostChildOverlay(fullscreenEl)) {
+        fullscreenEl.appendChild(host);
+        return;
+      }
+    }
+
+    mountTarget.appendChild(host);
   }
 
   private applyHudPosition(

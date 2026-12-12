@@ -8,6 +8,7 @@ import {
 } from '../../shared/actions';
 import type { TrailcastSettings } from '../../shared/defaults';
 import { t, type MessageKey } from '../../shared/i18n';
+import { GestureTrailIcon } from '../GestureTrailIcon/GestureTrailIcon';
 
 interface GesturePadProps {
   mode: 'record' | 'sandbox';
@@ -172,48 +173,7 @@ export function GesturePad({
 
   return (
     <div className="space-y-3">
-      <div className="relative overflow-hidden rounded-lg border border-zinc-200 bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-900">
-        {settings.trail.showHud && sequence && (
-          <div
-            data-testid="pad-hud"
-            style={
-              settings.trail.hudPosition === 'center'
-                ? { borderTopColor: settings.trail.color, borderTopWidth: '3px' }
-                : undefined
-            }
-            className={`pointer-events-none absolute left-1/2 z-10 flex -translate-x-1/2 border border-white/20 bg-zinc-950/95 text-zinc-100 shadow-lg ${
-              settings.trail.hudPosition === 'top'
-                ? 'top-3 items-center gap-2 rounded-full px-3.5 py-1.5 text-xs font-medium'
-                : settings.trail.hudPosition === 'bottom'
-                  ? 'bottom-9 items-center gap-2 rounded-full px-3.5 py-1.5 text-xs font-medium'
-                  : settings.trail.hudPosition === 'cursor'
-                    ? 'top-1/2 -translate-y-1/2 items-center gap-2 rounded-full px-3.5 py-1.5 text-xs font-medium'
-                    : 'top-1/2 min-w-[132px] -translate-y-1/2 flex-col items-center gap-1 rounded-xl px-5 py-2.5'
-            }`}
-          >
-            <span
-              className={
-                settings.trail.hudPosition === 'center'
-                  ? 'text-lg font-extrabold tracking-widest text-white'
-                  : 'text-sm font-bold tracking-wider text-white'
-              }
-            >
-              {formatGestureArrows(sequence)}
-            </span>
-            {mode === 'sandbox' && (
-              <div className="flex items-center gap-1.5">
-                <span
-                  className="h-2 w-2 rounded-full"
-                  style={{ backgroundColor: settings.trail.color }}
-                />
-                <span className="text-xs font-semibold text-zinc-200">
-                  {sandboxAction ?? t('hudUnassignedCancel')}
-                </span>
-              </div>
-            )}
-          </div>
-        )}
-
+      <div className="overflow-hidden rounded-lg border border-zinc-200 bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-900">
         <canvas
           ref={canvasRef}
           onPointerDown={handlePointerDown}
@@ -229,15 +189,75 @@ export function GesturePad({
           }}
           onContextMenu={(e) => e.preventDefault()}
           aria-label={mode === 'record' ? t('padDrawAria') : t('padSandboxAria')}
-          className="block h-44 w-full cursor-crosshair touch-none select-none"
+          className={`block w-full cursor-crosshair touch-none select-none ${
+            mode === 'sandbox' ? 'h-52' : 'h-44'
+          }`}
         />
+      </div>
 
-        <div className="pointer-events-none absolute right-3 bottom-2.5 left-3 flex items-center justify-between text-xs text-zinc-500 dark:text-zinc-400">
-          <span data-testid="recorded-sequence" className="font-medium text-zinc-700 dark:text-zinc-200">
-            {sequence ? formatGestureArrows(sequence) : t('padEmptyPrompt')}
-          </span>
-          <span>{t('padDragHint')}</span>
-        </div>
+      <div
+        data-testid="pad-preview-bar"
+        className="flex min-h-[52px] flex-wrap items-center justify-between gap-2 rounded-lg border border-zinc-200 bg-white px-3 py-2 dark:border-zinc-800 dark:bg-zinc-900/70"
+      >
+        {mode === 'sandbox' ? (
+          settings.trail.showHud && sequence ? (
+            <div
+              data-testid="pad-hud"
+              className="inline-flex items-center gap-2.5 rounded-full border border-white/15 bg-zinc-950 px-3.5 py-1.5 text-xs font-medium text-zinc-100 shadow-xs"
+            >
+              <GestureTrailIcon
+                key={sequence}
+                sequence={sequence}
+                color="#ffffff"
+                dotColor={settings.trail.color}
+                size={22}
+                animate
+                animateEntrance={sequence.length <= 1}
+              />
+              <span className="h-3.5 w-px bg-white/20" aria-hidden="true" />
+              <span className="flex items-center gap-1.5">
+                <span
+                  className="h-2 w-2 rounded-full"
+                  style={{ backgroundColor: settings.trail.color }}
+                />
+                <span className="text-xs font-semibold text-zinc-100">
+                  {sandboxAction ?? t('hudUnassignedCancel')}
+                </span>
+              </span>
+            </div>
+          ) : (
+            <span className="text-xs font-medium text-zinc-500 dark:text-zinc-400">
+              {sequence ? (sandboxAction ?? t('hudUnassignedCancel')) : t('padEmptyPrompt')}
+            </span>
+          )
+        ) : (
+          <div className="flex items-center gap-2">
+            {settings.trail.showHud && sequence && (
+              <div
+                data-testid="pad-hud"
+                className="inline-flex items-center justify-center rounded-full border border-white/15 bg-zinc-950 px-2.5 py-1 shadow-xs"
+              >
+                <GestureTrailIcon
+                  key={sequence}
+                  sequence={sequence}
+                  color="#ffffff"
+                  dotColor={settings.trail.color}
+                  size={20}
+                  animate
+                  animateEntrance={sequence.length <= 1}
+                />
+              </div>
+            )}
+            <span
+              data-testid="recorded-sequence"
+              className="text-xs font-medium text-zinc-700 dark:text-zinc-200"
+            >
+              {sequence ? formatGestureArrows(sequence) : t('padEmptyPrompt')}
+            </span>
+          </div>
+        )}
+
+        <span className="text-xs text-zinc-500 dark:text-zinc-400">{t('padDragHint')}</span>
       </div>
 
       {mode === 'record' && (

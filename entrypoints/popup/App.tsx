@@ -9,6 +9,7 @@ import {
   Settings,
   ShieldBan,
 } from 'lucide-react';
+import { GestureTrailIcon } from '@/src/components/GestureTrailIcon/GestureTrailIcon';
 import {
   extractHostname,
   isDomainExcluded,
@@ -175,8 +176,15 @@ export function App() {
                       </span>
                     )}
                   </span>
-                  <span className="shrink-0 font-semibold tracking-wider text-zinc-900 dark:text-zinc-100">
-                    {item.arrows}
+                  <span
+                    title={item.arrows}
+                    className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-zinc-200 bg-white dark:border-zinc-700 dark:bg-zinc-800"
+                  >
+                    <GestureTrailIcon
+                      sequence={item.sequence}
+                      color={settings.trail.color}
+                      size={20}
+                    />
                   </span>
                 </li>
               ))}

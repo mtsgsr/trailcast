@@ -11,10 +11,12 @@ describe('getBoundShortcuts', () => {
     expect(shortcuts.slice(15).every((item) => item.isLink)).toBe(true);
 
     expect(shortcuts.find((item) => item.id === 'copyUrl')).toMatchObject({
+      sequence: 'UD',
       arrows: '↑ ↓',
       isLink: false,
     });
     expect(shortcuts.find((item) => item.id === 'copyLinkUrl')).toMatchObject({
+      sequence: 'UD',
       arrows: '↑ ↓',
       isLink: true,
     });

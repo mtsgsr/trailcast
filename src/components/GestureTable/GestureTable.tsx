@@ -10,6 +10,7 @@ import {
 import { formatTriggerButtonLabel, type TrailcastSettings } from '../../shared/defaults';
 import { t, type MessageKey } from '../../shared/i18n';
 import { GesturePad } from '../GesturePad/GesturePad';
+import { GestureTrailIcon } from '../GestureTrailIcon/GestureTrailIcon';
 
 interface GestureTableProps {
   settings: TrailcastSettings;
@@ -223,8 +224,15 @@ export function GestureTable({ settings, onUpdateBindings }: GestureTableProps) 
 
                   <div className="flex items-center gap-2">
                     {seq ? (
-                      <span className="inline-flex min-w-14 items-center justify-center rounded-md border border-zinc-200 bg-zinc-50 px-2.5 py-1 text-xs font-bold tracking-wider text-zinc-800 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100">
-                        {formatGestureArrows(seq)}
+                      <span
+                        title={formatGestureArrows(seq)}
+                        className="inline-flex h-8 min-w-10 items-center justify-center rounded-md border border-zinc-200 bg-zinc-50 px-2 dark:border-zinc-700 dark:bg-zinc-800"
+                      >
+                        <GestureTrailIcon
+                          sequence={seq}
+                          color={settings.trail.color}
+                          size={22}
+                        />
                       </span>
                     ) : (
                       <span className="text-xs text-zinc-400">{t('gesturesUnassigned')}</span>

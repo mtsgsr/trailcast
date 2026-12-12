@@ -136,6 +136,7 @@ export function formatGestureArrows(sequence: string): string {
 
 export interface BoundShortcutItem {
   id: ActionId;
+  sequence: string;
   label: string;
   arrows: string;
   isLink: boolean;
@@ -154,7 +155,15 @@ export function getBoundShortcuts(
     return ACTION_CATALOG.flatMap((action) => {
       const seq = seqByAction.get(action.id);
       return seq
-        ? [{ id: action.id, label: getActionLabel(action.id), arrows: formatGestureArrows(seq), isLink }]
+        ? [
+            {
+              id: action.id,
+              sequence: seq,
+              label: getActionLabel(action.id),
+              arrows: formatGestureArrows(seq),
+              isLink,
+            },
+          ]
         : [];
     });
   };

@@ -15,8 +15,9 @@ import { BehaviorForm } from '@/src/components/BehaviorForm/BehaviorForm';
 import { BlocklistManager } from '@/src/components/BlocklistManager/BlocklistManager';
 import { GesturePad } from '@/src/components/GesturePad/GesturePad';
 import { GestureTable } from '@/src/components/GestureTable/GestureTable';
+import { GestureTrailIcon } from '@/src/components/GestureTrailIcon/GestureTrailIcon';
 import { useSettings } from '@/src/hooks/use-settings';
-import { formatGestureArrows, getActionLabel } from '@/src/shared/actions';
+import { getActionLabel } from '@/src/shared/actions';
 import {
   DEFAULT_BINDINGS,
   DEFAULT_LINK_BINDINGS,
@@ -209,14 +210,17 @@ export function App() {
               </div>
 
               <div className="flex flex-wrap gap-2 text-xs">
-                <span className="rounded-md border border-zinc-200 bg-zinc-50 px-2.5 py-1 font-medium text-zinc-800 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100">
-                  {formatGestureArrows('L')} {getActionLabel('historyBack')}
+                <span className="inline-flex items-center gap-1.5 rounded-md border border-zinc-200 bg-zinc-50 px-2.5 py-1 font-medium text-zinc-800 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100">
+                  <GestureTrailIcon sequence="L" color={settings.trail.color} size={18} />
+                  {getActionLabel('historyBack')}
                 </span>
-                <span className="rounded-md border border-zinc-200 bg-zinc-50 px-2.5 py-1 font-medium text-zinc-800 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100">
-                  {formatGestureArrows('DR')} {getActionLabel('closeTab')}
+                <span className="inline-flex items-center gap-1.5 rounded-md border border-zinc-200 bg-zinc-50 px-2.5 py-1 font-medium text-zinc-800 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100">
+                  <GestureTrailIcon sequence="DR" color={settings.trail.color} size={18} />
+                  {getActionLabel('closeTab')}
                 </span>
-                <span className="rounded-md border border-zinc-200 bg-zinc-50 px-2.5 py-1 font-medium text-zinc-800 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100">
-                  {formatGestureArrows('RU')} {getActionLabel('newTab')}
+                <span className="inline-flex items-center gap-1.5 rounded-md border border-zinc-200 bg-zinc-50 px-2.5 py-1 font-medium text-zinc-800 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100">
+                  <GestureTrailIcon sequence="RU" color={settings.trail.color} size={18} />
+                  {getActionLabel('newTab')}
                 </span>
               </div>
 

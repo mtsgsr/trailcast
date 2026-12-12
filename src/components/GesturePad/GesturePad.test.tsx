@@ -213,6 +213,33 @@ describe('GesturePad', () => {
     dispatchPointer(canvas, 'pointerdown', { button: 2, buttons: 2, clientX: 200, clientY: 380 });
     dispatchPointer(canvas, 'pointermove', { buttons: 2, clientX: 260, clientY: 380 });
 
-    expect(screen.getByTestId('pad-hud')).toHaveTextContent('Unassigned · release to cancel');
+    const padHud = screen.getByTestId('pad-hud');
+    expect(padHud).toHaveTextContent('Unassigned · release to cancel');
+    expect(padHud.querySelector('svg[role="img"][aria-label="→"]')).not.toBeNull();
+  });
+
+  it('renders the preview HUD in a dedicated bar outside the drawing canvas box', () => {
+    render(<GesturePad mode="sandbox" settings={DEFAULT_SETTINGS} />);
+
+    const canvas = screen.getByLabelText('Test mouse gesture sandbox pad') as HTMLCanvasElement;
+    vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue({
+      x: 100,
+      y: 300,
+      top: 300,
+      left: 100,
+      width: 400,
+      height: 208,
+      right: 500,
+      bottom: 508,
+      toJSON: () => ({}),
+    } as DOMRect);
+
+    dispatchPointer(canvas, 'pointerdown', { button: 2, buttons: 2, clientX: 200, clientY: 400 });
+    dispatchPointer(canvas, 'pointermove', { buttons: 2, clientX: 260, clientY: 400 });
+
+    const padHud = screen.getByTestId('pad-hud');
+    const previewBar = screen.getByTestId('pad-preview-bar');
+    expect(canvas.parentElement?.contains(padHud)).toBe(false);
+    expect(previewBar.contains(padHud)).toBe(true);
   });
 });

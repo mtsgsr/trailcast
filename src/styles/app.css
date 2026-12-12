@@ -8,3 +8,70 @@ body {
   font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   -webkit-font-smoothing: antialiased;
 }
+
+@keyframes tc-trail-dot {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes tc-trail-draw {
+  from {
+    stroke-dashoffset: var(--tc-draw-from, 1);
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes tc-trail-head-enter {
+  0% {
+    opacity: 0;
+    transform: translate(var(--tc-head-x, 0px), var(--tc-head-y, 0px));
+  }
+  25% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 1;
+    transform: translate(0px, 0px);
+  }
+}
+
+@keyframes tc-trail-head-slide {
+  from {
+    transform: translate(var(--tc-head-x, 0px), var(--tc-head-y, 0px));
+  }
+  to {
+    transform: translate(0px, 0px);
+  }
+}
+
+.tc-trail-dot {
+  animation: tc-trail-dot 120ms ease-out both;
+}
+
+.tc-trail-stroke {
+  stroke-dasharray: 1;
+  animation: tc-trail-draw 240ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.tc-trail-head {
+  animation: tc-trail-head-enter 240ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.tc-trail-head-slide {
+  animation: tc-trail-head-slide 240ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tc-trail-dot,
+  .tc-trail-stroke,
+  .tc-trail-head,
+  .tc-trail-head-slide {
+    animation: none;
+  }
+}
