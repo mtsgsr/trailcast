@@ -1,0 +1,114 @@
+export type GestureDirection = 'U' | 'D' | 'L' | 'R';
+
+export type ActionCategory = 'navigation' | 'tabs' | 'scroll' | 'links' | 'windows';
+
+export type ActionId =
+  | 'historyBack'
+  | 'historyForward'
+  | 'reloadTab'
+  | 'hardReload'
+  | 'scrollTop'
+  | 'scrollBottom'
+  | 'newTab'
+  | 'closeTab'
+  | 'reopenClosedTab'
+  | 'duplicateTab'
+  | 'previousTab'
+  | 'nextTab'
+  | 'pinTab'
+  | 'muteTab'
+  | 'closeOtherTabs'
+  | 'closeTabsToRight'
+  | 'openLinkInBackground'
+  | 'openLinkInForeground'
+  | 'newWindow'
+  | 'newPrivateWindow'
+  | 'zoomIn'
+  | 'zoomOut'
+  | 'zoomReset'
+  | 'closeWindow'
+  | 'toggleFullscreen';
+
+export interface ActionDefinition {
+  id: ActionId;
+  label: string;
+  category: ActionCategory;
+  linkOnly?: boolean;
+}
+
+export const ACTION_CATALOG: readonly ActionDefinition[] = [
+  { id: 'historyBack', label: 'Back', category: 'navigation' },
+  { id: 'historyForward', label: 'Forward', category: 'navigation' },
+  { id: 'reloadTab', label: 'Reload Page', category: 'navigation' },
+  { id: 'hardReload', label: 'Hard Reload (Bypass Cache)', category: 'navigation' },
+  { id: 'scrollTop', label: 'Scroll to Top', category: 'scroll' },
+  { id: 'scrollBottom', label: 'Scroll to Bottom', category: 'scroll' },
+  { id: 'newTab', label: 'New Tab', category: 'tabs' },
+  { id: 'closeTab', label: 'Close Tab', category: 'tabs' },
+  { id: 'reopenClosedTab', label: 'Reopen Closed Tab', category: 'tabs' },
+  { id: 'duplicateTab', label: 'Duplicate Tab', category: 'tabs' },
+  { id: 'previousTab', label: 'Previous Tab', category: 'tabs' },
+  { id: 'nextTab', label: 'Next Tab', category: 'tabs' },
+  { id: 'pinTab', label: 'Pin / Unpin Tab', category: 'tabs' },
+  { id: 'muteTab', label: 'Mute / Unmute Tab', category: 'tabs' },
+  { id: 'closeOtherTabs', label: 'Close Other Tabs', category: 'tabs' },
+  { id: 'closeTabsToRight', label: 'Close Tabs to Right', category: 'tabs' },
+  {
+    id: 'openLinkInBackground',
+    label: 'Open Link in Background Tab',
+    category: 'links',
+    linkOnly: true,
+  },
+  {
+    id: 'openLinkInForeground',
+    label: 'Open Link in Foreground Tab',
+    category: 'links',
+    linkOnly: true,
+  },
+  { id: 'newWindow', label: 'New Window', category: 'windows' },
+  { id: 'newPrivateWindow', label: 'New Private Window', category: 'windows' },
+  { id: 'zoomIn', label: 'Zoom In', category: 'navigation' },
+  { id: 'zoomOut', label: 'Zoom Out', category: 'navigation' },
+  { id: 'zoomReset', label: 'Reset Zoom', category: 'navigation' },
+  { id: 'closeWindow', label: 'Close Window', category: 'windows' },
+  { id: 'toggleFullscreen', label: 'Toggle Fullscreen', category: 'windows' },
+] as const;
+
+const ACTION_MAP: ReadonlyMap<ActionId, ActionDefinition> = new Map(
+  ACTION_CATALOG.map((action) => [action.id, action]),
+);
+
+export function isValidActionId(value: unknown): value is ActionId {
+  return typeof value === 'string' && ACTION_MAP.has(value as ActionId);
+}
+
+export function getActionDefinition(id: ActionId): ActionDefinition {
+  const def = ACTION_MAP.get(id);
+  if (!def) {
+    throw new Error(`Unknown action ID: ${id}`);
+  }
+  return def;
+}
+
+export function formatActionHudLabel(actionId: ActionId, linkHost?: string): string {
+  const def = getActionDefinition(actionId);
+  if (def.linkOnly && linkHost) {
+    return `${def.label} · ${linkHost}`;
+  }
+  return def.label;
+}
+
+const DIRECTION_ARROWS: Record<GestureDirection, string> = {
+  U: '↑',
+  D: '↓',
+  L: '←',
+  R: '→',
+};
+
+export function formatGestureArrows(sequence: string): string {
+  if (!sequence) return '';
+  return sequence
+    .split('')
+    .map((char) => DIRECTION_ARROWS[char as GestureDirection] ?? char)
+    .join(' ');
+}

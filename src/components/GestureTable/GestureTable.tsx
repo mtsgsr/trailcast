@@ -1,0 +1,262 @@
+import { useEffect, useMemo, useState } from 'react';
+import { Pencil, Search, X } from 'lucide-react';
+import {
+  ACTION_CATALOG,
+  formatGestureArrows,
+  getActionDefinition,
+  type ActionCategory,
+  type ActionId,
+} from '../../shared/actions';
+import type { TrailcastSettings } from '../../shared/defaults';
+import { GesturePad } from '../GesturePad/GesturePad';
+
+interface GestureTableProps {
+  settings: TrailcastSettings;
+  onUpdateBindings: (
+    bindings: Record<string, ActionId>,
+    linkBindings: Record<string, ActionId>,
+  ) => void;
+}
+
+const CATEGORIES: ReadonlyArray<{ id: 'all' | ActionCategory; label: string }> = [
+  { id: 'all', label: 'All' },
+  { id: 'navigation', label: 'Navigation' },
+  { id: 'tabs', label: 'Tabs' },
+  { id: 'scroll', label: 'Scroll' },
+  { id: 'links', label: 'Links' },
+  { id: 'windows', label: 'Windows' },
+];
+
+export function GestureTable({ settings, onUpdateBindings }: GestureTableProps) {
+  const [query, setQuery] = useState('');
+  const [category, setCategory] = useState<'all' | ActionCategory>('all');
+  const [editingAction, setEditingAction] = useState<{
+    actionId: ActionId;
+    isLink: boolean;
+  } | null>(null);
+  const [draftSequence, setDraftSequence] = useState('');
+
+  useEffect(() => {
+    if (!editingAction) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setEditingAction(null);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [editingAction]);
+
+  const sequenceForAction = useMemo(() => {
+    const map = new Map<ActionId, string>();
+    for (const [seq, id] of Object.entries(settings.bindings)) {
+      if (!map.has(id)) map.set(id, seq);
+    }
+    for (const [seq, id] of Object.entries(settings.linkBindings)) {
+      if (!map.has(id)) map.set(id, seq);
+    }
+    return map;
+  }, [settings.bindings, settings.linkBindings]);
+
+  const filteredActions = useMemo(() => {
+    const normalizedQuery = query.trim().toLowerCase();
+    return ACTION_CATALOG.filter((action) => {
+      if (category !== 'all' && action.category !== category) return false;
+      if (!normalizedQuery) return true;
+      return (
+        action.label.toLowerCase().includes(normalizedQuery) ||
+        action.category.toLowerCase().includes(normalizedQuery)
+      );
+    });
+  }, [category, query]);
+
+  const conflictActionLabel = useMemo(() => {
+    if (!editingAction || !draftSequence) return null;
+    const pool = editingAction.isLink ? settings.linkBindings : settings.bindings;
+    const existingId = pool[draftSequence];
+    if (!existingId || existingId === editingAction.actionId) return null;
+    return getActionDefinition(existingId).label;
+  }, [draftSequence, editingAction, settings.bindings, settings.linkBindings]);
+
+  const openRecorder = (actionId: ActionId, isLink: boolean) => {
+    const current = sequenceForAction.get(actionId) ?? '';
+    setEditingAction({ actionId, isLink });
+    setDraftSequence(current);
+  };
+
+  const handleClearBinding = (actionId: ActionId, isLink: boolean) => {
+    const nextBindings = { ...settings.bindings };
+    const nextLinkBindings = { ...settings.linkBindings };
+    const target = isLink ? nextLinkBindings : nextBindings;
+    for (const [seq, id] of Object.entries(target)) {
+      if (id === actionId) delete target[seq];
+    }
+    onUpdateBindings(nextBindings, nextLinkBindings);
+  };
+
+  const handleApplySequence = (sequence: string) => {
+    if (!editingAction || !sequence) return;
+    const nextBindings = { ...settings.bindings };
+    const nextLinkBindings = { ...settings.linkBindings };
+    const target = editingAction.isLink ? nextLinkBindings : nextBindings;
+
+    for (const [seq, id] of Object.entries(target)) {
+      if (id === editingAction.actionId) delete target[seq];
+    }
+    target[sequence] = editingAction.actionId;
+
+    onUpdateBindings(nextBindings, nextLinkBindings);
+    setEditingAction(null);
+  };
+
+  return (
+    <section className="space-y-4">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-100">
+            Gesture Bindings
+          </h2>
+          <p className="mt-0.5 text-sm text-zinc-600 dark:text-zinc-400">
+            Hold right-click and drag to trigger actions. Link actions override standard
+            bindings when starting over a link.
+          </p>
+        </div>
+
+        <div className="relative w-full sm:w-60">
+          <Search
+            className="pointer-events-none absolute top-1/2 left-2.5 h-4 w-4 -translate-y-1/2 text-zinc-400"
+            aria-hidden="true"
+          />
+          <input
+            type="search"
+            aria-label="Filter actions"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Filter actions..."
+            className="w-full rounded-md border border-zinc-300 bg-white py-1.5 pr-3 pl-8 text-sm text-zinc-900 placeholder:text-zinc-400 focus-visible:outline-2 focus-visible:outline-rose-600 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
+          />
+        </div>
+      </div>
+
+      <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Action categories">
+        {CATEGORIES.map((cat) => {
+          const active = category === cat.id;
+          return (
+            <button
+              key={cat.id}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              onClick={() => setCategory(cat.id)}
+              className={`rounded-md px-2.5 py-1 text-xs font-medium transition focus-visible:outline-2 focus-visible:outline-rose-600 ${
+                active
+                  ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900'
+                  : 'border border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-100 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800'
+              }`}
+            >
+              {cat.label}
+            </button>
+          );
+        })}
+      </div>
+
+      <div className="overflow-hidden rounded-lg border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900">
+        {filteredActions.length === 0 ? (
+          <p role="status" className="px-4 py-8 text-center text-sm text-zinc-500">
+            No actions match "{query}".
+          </p>
+        ) : (
+          <ul role="list" className="divide-y divide-zinc-200 dark:divide-zinc-800">
+            {filteredActions.map((action) => {
+              const seq = sequenceForAction.get(action.id);
+              const isLink = Boolean(action.linkOnly);
+              return (
+                <li
+                  key={action.id}
+                  className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5"
+                >
+                  <div className="flex items-center gap-2.5">
+                    <span className="text-sm font-medium text-zinc-900 dark:text-zinc-100">
+                      {action.label}
+                    </span>
+                    <span className="rounded bg-zinc-100 px-1.5 py-0.5 text-[11px] font-medium capitalize text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400">
+                      {isLink ? 'link override' : action.category}
+                    </span>
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    {seq ? (
+                      <span className="inline-flex min-w-14 items-center justify-center rounded-md border border-zinc-200 bg-zinc-50 px-2.5 py-1 text-xs font-bold tracking-wider text-zinc-800 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100">
+                        {formatGestureArrows(seq)}
+                      </span>
+                    ) : (
+                      <span className="text-xs text-zinc-400">Unassigned</span>
+                    )}
+
+                    <button
+                      type="button"
+                      onClick={() => openRecorder(action.id, isLink)}
+                      className="inline-flex items-center gap-1 rounded-md border border-zinc-200 bg-white px-2.5 py-1 text-xs font-medium text-zinc-700 transition hover:bg-zinc-100 focus-visible:outline-2 focus-visible:outline-rose-600 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700"
+                    >
+                      <Pencil className="h-3 w-3" aria-hidden="true" />
+                      {seq ? 'Edit' : 'Record'}
+                    </button>
+
+                    {seq && (
+                      <button
+                        type="button"
+                        aria-label={`Clear ${action.label} gesture`}
+                        onClick={() => handleClearBinding(action.id, isLink)}
+                        className="inline-flex h-7 w-7 items-center justify-center rounded-md text-zinc-400 transition hover:bg-zinc-100 hover:text-rose-600 focus-visible:outline-2 focus-visible:outline-rose-600 dark:hover:bg-zinc-800 dark:hover:text-rose-400"
+                      >
+                        <X className="h-3.5 w-3.5" aria-hidden="true" />
+                      </button>
+                    )}
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </div>
+
+      {editingAction && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="record-dialog-title"
+          onClick={(event) => {
+            if (event.target === event.currentTarget) {
+              setEditingAction(null);
+            }
+          }}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+        >
+          <div className="w-full max-w-md space-y-4 rounded-xl border border-zinc-200 bg-white p-5 shadow-xl dark:border-zinc-800 dark:bg-zinc-950">
+            <div>
+              <h3
+                id="record-dialog-title"
+                className="text-base font-semibold text-zinc-900 dark:text-zinc-100"
+              >
+                Record Gesture — {getActionDefinition(editingAction.actionId).label}
+              </h3>
+              <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
+                Draw on the pad below or enter directions with the arrow buttons.
+              </p>
+            </div>
+
+            <GesturePad
+              mode="record"
+              settings={settings}
+              initialSequence={sequenceForAction.get(editingAction.actionId) ?? ''}
+              conflictActionLabel={conflictActionLabel}
+              onSequenceChange={setDraftSequence}
+              onApply={handleApplySequence}
+              onCancel={() => setEditingAction(null)}
+            />
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}

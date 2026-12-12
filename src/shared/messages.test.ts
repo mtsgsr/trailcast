@@ -1,0 +1,54 @@
+import { describe, expect, it } from 'vitest';
+import { isTrailcastMessage } from './messages';
+
+describe('isTrailcastMessage', () => {
+  it('accepts valid EXECUTE_ACTION messages without linkUrl', () => {
+    expect(isTrailcastMessage({ type: 'EXECUTE_ACTION', actionId: 'closeTab' })).toBe(true);
+    expect(isTrailcastMessage({ type: 'EXECUTE_ACTION', actionId: 'zoomIn' })).toBe(true);
+    expect(isTrailcastMessage({ type: 'EXECUTE_ACTION', actionId: 'zoomOut' })).toBe(true);
+    expect(isTrailcastMessage({ type: 'EXECUTE_ACTION', actionId: 'zoomReset' })).toBe(true);
+    expect(isTrailcastMessage({ type: 'EXECUTE_ACTION', actionId: 'closeWindow' })).toBe(true);
+    expect(isTrailcastMessage({ type: 'EXECUTE_ACTION', actionId: 'toggleFullscreen' })).toBe(true);
+  });
+
+  it('accepts valid EXECUTE_ACTION messages with http or https linkUrl', () => {
+    expect(
+      isTrailcastMessage({
+        type: 'EXECUTE_ACTION',
+        actionId: 'openLinkInBackground',
+        linkUrl: 'https://example.com/article',
+      }),
+    ).toBe(true);
+    expect(
+      isTrailcastMessage({
+        type: 'EXECUTE_ACTION',
+        actionId: 'openLinkInForeground',
+        linkUrl: 'http://localhost:3000/test',
+      }),
+    ).toBe(true);
+  });
+
+  it('rejects null, primitives, unknown types, and invalid actionIds', () => {
+    expect(isTrailcastMessage(null)).toBe(false);
+    expect(isTrailcastMessage('closeTab')).toBe(false);
+    expect(isTrailcastMessage({ type: 'OTHER', actionId: 'closeTab' })).toBe(false);
+    expect(isTrailcastMessage({ type: 'EXECUTE_ACTION', actionId: 'hackBrowser' })).toBe(false);
+  });
+
+  it('rejects non-string or unsafe linkUrl protocols like javascript:', () => {
+    expect(
+      isTrailcastMessage({
+        type: 'EXECUTE_ACTION',
+        actionId: 'openLinkInBackground',
+        linkUrl: 123,
+      }),
+    ).toBe(false);
+    expect(
+      isTrailcastMessage({
+        type: 'EXECUTE_ACTION',
+        actionId: 'openLinkInBackground',
+        linkUrl: 'javascript:alert(1)',
+      }),
+    ).toBe(false);
+  });
+});

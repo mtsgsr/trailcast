@@ -1,0 +1,78 @@
+import type { ActionId } from './actions';
+
+export type HudPosition = 'center' | 'top' | 'bottom' | 'cursor';
+
+export interface TrailAppearance {
+  enabled: boolean;
+  color: string;
+  lineWidth: number;
+  opacity: number;
+  showHud: boolean;
+  hudPosition: HudPosition;
+}
+
+export interface GestureSensitivity {
+  minSegmentDistance: number;
+  activationDistance: number;
+}
+
+export interface TrailcastSettings {
+  enabled: boolean;
+  bindings: Record<string, ActionId>;
+  linkBindings: Record<string, ActionId>;
+  trail: TrailAppearance;
+  sensitivity: GestureSensitivity;
+  rockerGestures: boolean;
+  wheelGestures: boolean;
+  doubleRightClickContextMenu: boolean;
+  excludedDomains: string[];
+}
+
+export const DEFAULT_BINDINGS: Record<string, ActionId> = {
+  U: 'scrollTop',
+  D: 'scrollBottom',
+  RU: 'newTab',
+  DU: 'duplicateTab',
+  L: 'historyBack',
+  R: 'historyForward',
+  DR: 'closeTab',
+  LU: 'reopenClosedTab',
+  RD: 'reloadTab',
+  UL: 'previousTab',
+  UR: 'nextTab',
+};
+
+export const DEFAULT_LINK_BINDINGS: Record<string, ActionId> = {
+  RU: 'openLinkInBackground',
+  DU: 'openLinkInForeground',
+};
+
+export const DEFAULT_SETTINGS: TrailcastSettings = {
+  enabled: true,
+  bindings: { ...DEFAULT_BINDINGS },
+  linkBindings: { ...DEFAULT_LINK_BINDINGS },
+  trail: {
+    enabled: true,
+    color: '#E11D48',
+    lineWidth: 4,
+    opacity: 0.9,
+    showHud: true,
+    hudPosition: 'center',
+  },
+  sensitivity: {
+    minSegmentDistance: 24,
+    activationDistance: 12,
+  },
+  rockerGestures: false,
+  wheelGestures: false,
+  doubleRightClickContextMenu: false,
+  excludedDomains: [],
+};
+
+export const TRAIL_COLOR_SWATCHES = [
+  { name: 'Crimson', value: '#E11D48' },
+  { name: 'Sky', value: '#0284C7' },
+  { name: 'Emerald', value: '#059669' },
+  { name: 'Amber', value: '#D97706' },
+  { name: 'Slate', value: '#475569' },
+] as const;

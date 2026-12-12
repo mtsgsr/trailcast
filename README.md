@@ -1,0 +1,67 @@
+# Trailcast
+
+Trailcast is a browser extension that turns right-click mouse strokes into navigation, tab, scroll, zoom, and window commands. It runs a dependency-free script on webpages and loads its popup and settings pages on demand.
+
+## Install from source
+
+Trailcast requires Node.js and pnpm.
+
+1. Clone the repository and enter the project directory.
+
+	```sh
+	git clone https://github.com/mtsgsr/trailcast.git
+	cd trailcast
+	```
+
+2. Install the project dependencies.
+
+	```sh
+	pnpm install
+	```
+
+3. Build the extension bundles for Chromium and Firefox.
+
+	```sh
+	pnpm build
+	pnpm build:firefox
+	```
+
+## Load the unpacked extension
+
+Browser settings pages and extension stores block all extension scripts. Test gestures on regular web pages.
+
+### Chromium browsers
+
+1. Open the extensions management page (`chrome://extensions` or `edge://extensions`).
+2. Turn on **Developer mode**.
+3. Click **Load unpacked** and select `.output/chrome-mv3`.
+
+### Firefox
+
+1. Open `about:debugging#/runtime/this-firefox`.
+2. Click **Load Temporary Add-on**.
+3. Select `.output/firefox-mv2/manifest.json`.
+
+## Run checks and build packages
+
+Run the commands below to check types, run the 54 unit and component tests, and create release archives.
+
+```sh
+pnpm typecheck
+pnpm test
+pnpm zip
+pnpm zip:firefox
+```
+
+## Architecture
+
+- `entrypoints/content.ts` mounts the gesture controller in web tabs at `document_start`.
+- `src/content/overlay.ts` allocates a HiDPI canvas inside a closed shadow root during a stroke and frees GPU memory on release.
+- `src/content/gesture-controller.ts` tracks mouse strokes, rocker clicks, wheel tab switching, and link overrides.
+- `entrypoints/background.ts` handles tab, session, zoom, and window commands, plus first-install setup.
+- `src/core/` holds the pure gesture recognizer and domain matching logic.
+- `entrypoints/popup/` and `entrypoints/options/` contain the React and Tailwind CSS interfaces.
+
+## Documentation
+
+Read [the privacy policy](PRIVACY.md) for storage and permission details. Read [the store listing guide](docs/store-listing.md) for store submission text and asset requirements.
