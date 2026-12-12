@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isTrailcastMessage } from './messages';
+import { isGetTabUrlMessage, isPingAck, isPingMessage, isTrailcastMessage } from './messages';
 
 describe('isTrailcastMessage', () => {
   it('accepts valid EXECUTE_ACTION messages without linkUrl', () => {
@@ -50,5 +50,30 @@ describe('isTrailcastMessage', () => {
         linkUrl: 'javascript:alert(1)',
       }),
     ).toBe(false);
+  });
+});
+
+describe('isGetTabUrlMessage', () => {
+  it('accepts GET_TAB_URL messages and rejects invalid payloads', () => {
+    expect(isGetTabUrlMessage({ type: 'GET_TAB_URL' })).toBe(true);
+    expect(isGetTabUrlMessage({ type: 'EXECUTE_ACTION', actionId: 'closeTab' })).toBe(false);
+    expect(isGetTabUrlMessage(null)).toBe(false);
+  });
+});
+
+describe('PING handshake type guards', () => {
+  it('accepts valid PING messages and rejects invalid payloads', () => {
+    expect(isPingMessage({ type: 'PING' })).toBe(true);
+    expect(isPingMessage({ type: 'GET_TAB_URL' })).toBe(false);
+    expect(isPingMessage(null)).toBe(false);
+    expect(isPingMessage('PING')).toBe(false);
+  });
+
+  it('accepts valid PING acknowledgements and rejects invalid shapes', () => {
+    expect(isPingAck({ ok: true })).toBe(true);
+    expect(isPingAck({ ok: false })).toBe(false);
+    expect(isPingAck({ ok: 'true' })).toBe(false);
+    expect(isPingAck(null)).toBe(false);
+    expect(isPingAck(true)).toBe(false);
   });
 });

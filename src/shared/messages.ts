@@ -6,6 +6,18 @@ export interface ExecuteActionMessage {
   linkUrl?: string;
 }
 
+export interface GetTabUrlMessage {
+  type: 'GET_TAB_URL';
+}
+
+export interface PingMessage {
+  type: 'PING';
+}
+
+export interface PingAck {
+  ok: true;
+}
+
 export type TrailcastMessage = ExecuteActionMessage;
 
 function isSafeWebUrl(value: string): boolean {
@@ -43,4 +55,28 @@ export function isTrailcastMessage(value: unknown): value is TrailcastMessage {
   }
 
   return true;
+}
+
+export function isGetTabUrlMessage(value: unknown): value is GetTabUrlMessage {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    (value as Record<string, unknown>).type === 'GET_TAB_URL'
+  );
+}
+
+export function isPingMessage(value: unknown): value is PingMessage {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    (value as Record<string, unknown>).type === 'PING'
+  );
+}
+
+export function isPingAck(value: unknown): value is PingAck {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    (value as Record<string, unknown>).ok === true
+  );
 }

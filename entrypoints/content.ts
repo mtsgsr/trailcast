@@ -1,7 +1,7 @@
 import { browser } from 'wxt/browser';
 import { attachGestureController } from '@/src/content/gesture-controller';
 import type { ActionId } from '@/src/shared/actions';
-import type { TrailcastMessage } from '@/src/shared/messages';
+import { isPingMessage, type TrailcastMessage } from '@/src/shared/messages';
 import { loadSettings, subscribeSettings } from '@/src/shared/storage';
 
 const TEARDOWN_EVENT = 'trailcast:teardown';
@@ -31,17 +31,43 @@ function dispatchAction(actionId: ActionId, linkUrl?: string): void {
   });
 }
 
+function resolveInitialTopOrigin(): string | null {
+  if (window.self === window.top) return null;
+  const origins = window.location.ancestorOrigins;
+  if (origins && origins.length > 0) {
+    return origins[origins.length - 1] ?? null;
+  }
+  return null;
+}
+
 export default defineContentScript({
   matches: ['<all_urls>'],
+  allFrames: true,
   runAt: 'document_start',
 
   main(ctx) {
-    // `document` is shared across Chrome isolated worlds whereas `window` is isolated per world,
+    // `document` is shared across isolated worlds whereas `window` is isolated per world,
     // so dispatching on `document` cleanly detaches any older Trailcast instance on extension update.
     document.dispatchEvent(new CustomEvent(TEARDOWN_EVENT));
 
+    let topPageUrl: string | null = resolveInitialTopOrigin();
+
+    if (window.self !== window.top) {
+      void browser.runtime
+        .sendMessage({ type: 'GET_TAB_URL' })
+        .then((response: unknown) => {
+          if (typeof response === 'string') {
+            topPageUrl = response;
+          }
+        })
+        .catch(() => {
+          // Keep ancestorOrigins fallback if background is temporarily unavailable
+        });
+    }
+
     const controller = attachGestureController({
       isContextValid: () => Boolean(browser.runtime?.id),
+      getTopPageUrl: () => topPageUrl,
       onAction: dispatchAction,
     });
 
@@ -50,9 +76,26 @@ export default defineContentScript({
       controller.updateSettings(updated),
     );
 
+    const handleRuntimeMessage = (
+      message: unknown,
+      _sender: unknown,
+      sendResponse: (response?: unknown) => void,
+    ): void => {
+      if (isPingMessage(message)) {
+        sendResponse({ ok: true });
+      }
+    };
+
+    browser.runtime.onMessage.addListener(handleRuntimeMessage);
+
     const teardown = (): void => {
       controller.teardown();
       document.removeEventListener(TEARDOWN_EVENT, teardown);
+      try {
+        browser.runtime.onMessage.removeListener(handleRuntimeMessage);
+      } catch {
+        // Ignore if extension context was already invalidated
+      }
       try {
         unsubscribeSettings();
       } catch {

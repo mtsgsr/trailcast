@@ -1,8 +1,9 @@
 import { browser, type Browser } from 'wxt/browser';
 import { isInjectableTab } from '@/src/core/domain-matcher';
+import { createTabInjector } from '@/src/core/tab-injection';
 import type { ActionId } from '@/src/shared/actions';
 import { DEFAULT_SETTINGS } from '@/src/shared/defaults';
-import { isTrailcastMessage } from '@/src/shared/messages';
+import { isGetTabUrlMessage, isPingAck, isTrailcastMessage } from '@/src/shared/messages';
 import { hasStoredSettings, saveSettings } from '@/src/shared/storage';
 
 async function switchRelativeTab(
@@ -151,23 +152,34 @@ async function executeAction(
   }
 }
 
-async function injectIntoOpenTabs(): Promise<void> {
-  if (!browser.scripting?.executeScript) return;
-
-  const tabs = await browser.tabs.query({ url: ['http://*/*', 'https://*/*'] });
-  const targetTabs = tabs.filter(
-    (tab): tab is Browser.tabs.Tab & { id: number } => isInjectableTab(tab),
-  );
-
-  await Promise.allSettled(
-    targetTabs.map((tab) =>
-      browser.scripting.executeScript({
-        target: { tabId: tab.id },
-        files: ['/content-scripts/content.js'],
-      }),
-    ),
-  );
-}
+const tabInjector = createTabInjector({
+  queryTabs: async () => {
+    if (!browser.scripting?.executeScript) return [];
+    const tabs = await browser.tabs.query({ url: ['http://*/*', 'https://*/*'] });
+    return tabs.filter(
+      (tab): tab is Browser.tabs.Tab & { id: number } => isInjectableTab(tab),
+    );
+  },
+  getTab: async (tabId) => {
+    if (!browser.scripting?.executeScript) return undefined;
+    return browser.tabs.get(tabId);
+  },
+  pingTab: async (tabId) => {
+    const response: unknown = await browser.tabs.sendMessage(
+      tabId,
+      { type: 'PING' },
+      { frameId: 0 },
+    );
+    return isPingAck(response);
+  },
+  executeScript: async (tabId) => {
+    if (!browser.scripting?.executeScript) return;
+    await browser.scripting.executeScript({
+      target: { tabId, allFrames: true },
+      files: ['/content-scripts/content.js'],
+    });
+  },
+});
 
 async function initializeInstallDefaults(): Promise<void> {
   const alreadyConfigured = await hasStoredSettings();
@@ -199,13 +211,37 @@ export default defineBackground(() => {
     }
 
     if (details.reason === 'install' || details.reason === 'update') {
-      void injectIntoOpenTabs().catch(() => {
+      void tabInjector.injectOpenTabs({ force: true }).catch(() => {
         // Ignore unexpected tab query errors on restricted browser contexts
       });
     }
   });
 
-  browser.runtime.onMessage.addListener((message: unknown, sender) => {
+  browser.runtime.onStartup?.addListener(() => {
+    void tabInjector.injectOpenTabs().catch(() => {
+      // Ignore unexpected tab query errors on browser startup
+    });
+  });
+
+  browser.tabs.onActivated?.addListener((activeInfo) => {
+    void tabInjector.handleTabActivated(activeInfo.tabId).catch(() => {
+      // Ignore closed or restricted tabs during rapid tab switching
+    });
+  });
+
+  browser.tabs.onUpdated?.addListener((tabId, changeInfo, tab) => {
+    if (!browser.scripting?.executeScript) return;
+    void tabInjector.handleTabUpdated(tabId, changeInfo, tab).catch(() => {
+      // Ignore closed or restricted tabs during load updates
+    });
+  });
+
+  browser.runtime.onMessage.addListener((message: unknown, sender, sendResponse) => {
+    if (isGetTabUrlMessage(message)) {
+      sendResponse(sender.tab?.url ?? null);
+      return;
+    }
+
     if (!isTrailcastMessage(message)) {
       return;
     }
