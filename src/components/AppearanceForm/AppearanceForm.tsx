@@ -1,5 +1,6 @@
 import {
   TRAIL_COLOR_SWATCHES,
+  type BypassModifier,
   type HudPosition,
   type TrailcastSettings,
 } from '../../shared/defaults';
@@ -10,6 +11,13 @@ const HUD_POSITION_OPTIONS: ReadonlyArray<{ value: HudPosition; label: string }>
   { value: 'top', label: 'Top' },
   { value: 'bottom', label: 'Bottom' },
   { value: 'cursor', label: 'Near Cursor' },
+];
+
+const BYPASS_MODIFIER_OPTIONS: ReadonlyArray<{ value: BypassModifier; label: string }> = [
+  { value: 'shift', label: 'Shift' },
+  { value: 'alt', label: 'Alt' },
+  { value: 'ctrl', label: 'Ctrl' },
+  { value: 'none', label: 'Off' },
 ];
 
 interface AppearanceFormProps {
@@ -310,6 +318,30 @@ export function AppearanceForm({ settings, onChange }: AppearanceFormProps) {
               />
             </label>
 
+            {settings.wheelGestures && (
+              <label className="ml-4 flex items-start justify-between gap-3 border-l-2 border-zinc-200 pl-3 dark:border-zinc-700">
+                <div>
+                  <span className="block text-sm font-medium text-zinc-800 dark:text-zinc-200">
+                    Invert wheel direction
+                  </span>
+                  <span className="text-xs text-zinc-500 dark:text-zinc-400">
+                    Scroll up for next tab and scroll down for previous tab.
+                  </span>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={settings.invertWheelDirection}
+                  onChange={(e) =>
+                    onChange((prev) => ({
+                      ...prev,
+                      invertWheelDirection: e.target.checked,
+                    }))
+                  }
+                  className="mt-1 h-4 w-4 shrink-0 accent-rose-600"
+                />
+              </label>
+            )}
+
             <label className="flex items-start justify-between gap-3">
               <div>
                 <span className="block text-sm font-medium text-zinc-800 dark:text-zinc-200">
@@ -332,6 +364,37 @@ export function AppearanceForm({ settings, onChange }: AppearanceFormProps) {
                 className="mt-1 h-4 w-4 shrink-0 accent-rose-600"
               />
             </label>
+
+            <div className="space-y-1.5 border-t border-zinc-200 pt-3 dark:border-zinc-800">
+              <span className="block text-sm font-medium text-zinc-800 dark:text-zinc-200">
+                Bypass modifier
+              </span>
+              <p className="text-xs text-zinc-500 dark:text-zinc-400">
+                Hold this key while right-clicking to temporarily bypass gestures on any site.
+              </p>
+              <div className="grid grid-cols-4 gap-1.5 pt-1" role="group" aria-label="Bypass modifier">
+                {BYPASS_MODIFIER_OPTIONS.map((option) => {
+                  const selected = settings.bypassModifier === option.value;
+                  return (
+                    <button
+                      key={option.value}
+                      type="button"
+                      aria-pressed={selected}
+                      onClick={() =>
+                        onChange((prev) => ({ ...prev, bypassModifier: option.value }))
+                      }
+                      className={`rounded-md px-2.5 py-1.5 text-xs font-medium transition focus-visible:outline-2 focus-visible:outline-rose-600 ${
+                        selected
+                          ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900'
+                          : 'border border-zinc-200 bg-zinc-50 text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-700'
+                      }`}
+                    >
+                      {option.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
           </div>
         </div>
 

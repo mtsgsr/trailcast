@@ -1,12 +1,18 @@
 import { browser } from 'wxt/browser';
 import { normalizeDomainInput } from '../core/domain-matcher';
 import { isValidActionId, type ActionId } from './actions';
-import { DEFAULT_SETTINGS, type HudPosition, type TrailcastSettings } from './defaults';
+import {
+  DEFAULT_SETTINGS,
+  type BypassModifier,
+  type HudPosition,
+  type TrailcastSettings,
+} from './defaults';
 
 const STORAGE_KEY = 'trailcastSettings';
 const VALID_SEQUENCE_RE = /^[UDLR]{1,8}$/;
 const HEX_COLOR_RE = /^#[0-9a-fA-F]{6}$/;
 const VALID_HUD_POSITIONS = new Set<HudPosition>(['center', 'top', 'bottom', 'cursor']);
+const VALID_BYPASS_MODIFIERS = new Set<BypassModifier>(['shift', 'alt', 'ctrl', 'none']);
 
 function clamp(value: unknown, min: number, max: number, fallback: number): number {
   if (typeof value !== 'number' || !Number.isFinite(value)) {
@@ -116,6 +122,15 @@ export function sanitizeSettings(raw: unknown): TrailcastSettings {
       typeof record.wheelGestures === 'boolean'
         ? record.wheelGestures
         : DEFAULT_SETTINGS.wheelGestures,
+    invertWheelDirection:
+      typeof record.invertWheelDirection === 'boolean'
+        ? record.invertWheelDirection
+        : DEFAULT_SETTINGS.invertWheelDirection,
+    bypassModifier:
+      typeof record.bypassModifier === 'string' &&
+      VALID_BYPASS_MODIFIERS.has(record.bypassModifier as BypassModifier)
+        ? (record.bypassModifier as BypassModifier)
+        : DEFAULT_SETTINGS.bypassModifier,
     doubleRightClickContextMenu:
       typeof record.doubleRightClickContextMenu === 'boolean'
         ? record.doubleRightClickContextMenu

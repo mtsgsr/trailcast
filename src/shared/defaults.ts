@@ -1,6 +1,20 @@
 import type { ActionId } from './actions';
 
 export type HudPosition = 'center' | 'top' | 'bottom' | 'cursor';
+export type BypassModifier = 'shift' | 'alt' | 'ctrl' | 'none';
+
+export function formatBypassModifierLabel(modifier: BypassModifier): string {
+  switch (modifier) {
+    case 'shift':
+      return 'Shift';
+    case 'alt':
+      return 'Alt';
+    case 'ctrl':
+      return 'Ctrl';
+    case 'none':
+      return 'Off';
+  }
+}
 
 export interface TrailAppearance {
   enabled: boolean;
@@ -24,6 +38,8 @@ export interface TrailcastSettings {
   sensitivity: GestureSensitivity;
   rockerGestures: boolean;
   wheelGestures: boolean;
+  invertWheelDirection: boolean;
+  bypassModifier: BypassModifier;
   doubleRightClickContextMenu: boolean;
   excludedDomains: string[];
 }
@@ -65,6 +81,8 @@ export const DEFAULT_SETTINGS: TrailcastSettings = {
   },
   rockerGestures: false,
   wheelGestures: false,
+  invertWheelDirection: false,
+  bypassModifier: 'shift',
   doubleRightClickContextMenu: false,
   excludedDomains: [],
 };

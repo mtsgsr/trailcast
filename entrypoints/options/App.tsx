@@ -197,6 +197,7 @@ export function App() {
               {activeSection === 'excluded' && (
                 <BlocklistManager
                   domains={settings.excludedDomains}
+                  bypassModifier={settings.bypassModifier}
                   onChange={(excludedDomains) => void updateSettings({ excludedDomains })}
                 />
               )}

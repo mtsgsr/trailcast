@@ -1,13 +1,19 @@
 import { useState, type FormEvent } from 'react';
 import { Globe, Plus, Trash2 } from 'lucide-react';
 import { normalizeDomainInput } from '../../core/domain-matcher';
+import { formatBypassModifierLabel, type BypassModifier } from '../../shared/defaults';
 
 interface BlocklistManagerProps {
   domains: readonly string[];
+  bypassModifier?: BypassModifier;
   onChange: (nextDomains: string[]) => void;
 }
 
-export function BlocklistManager({ domains, onChange }: BlocklistManagerProps) {
+export function BlocklistManager({
+  domains,
+  bypassModifier = 'shift',
+  onChange,
+}: BlocklistManagerProps) {
   const [input, setInput] = useState('');
   const [error, setError] = useState<string | null>(null);
 
@@ -41,8 +47,16 @@ export function BlocklistManager({ domains, onChange }: BlocklistManagerProps) {
           Excluded Sites
         </h2>
         <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
-          Disable gestures on web apps that use right-click dragging (such as Figma, Google
-          Maps, or browser games). Subdomains are automatically included.
+          Disable gestures on web apps that use right-click dragging. Subdomains and embedded
+          frames are automatically included.
+          {bypassModifier !== 'none' && (
+            <>
+              {' '}
+              Tip: hold{' '}
+              <strong>{formatBypassModifierLabel(bypassModifier)} + right-click</strong> to
+              bypass gestures once on any site without excluding it.
+            </>
+          )}
         </p>
       </div>
 

@@ -17,6 +17,7 @@ import {
 } from '@/src/core/domain-matcher';
 import { useSettings } from '@/src/hooks/use-settings';
 import { ACTION_CATALOG, formatGestureArrows, type ActionId } from '@/src/shared/actions';
+import { formatBypassModifierLabel } from '@/src/shared/defaults';
 
 const PREVIEW_LIMIT = 4;
 
@@ -225,6 +226,12 @@ export function App() {
         <Settings className="h-3.5 w-3.5" aria-hidden="true" />
         Open Settings
       </button>
+
+      {settings.enabled && !restricted && !siteExcluded && settings.bypassModifier !== 'none' && (
+        <p className="text-center text-[11px] text-zinc-500 dark:text-zinc-400">
+          Hold <strong className="font-medium text-zinc-700 dark:text-zinc-300">{formatBypassModifierLabel(settings.bypassModifier)} + right-click</strong> to bypass gestures once.
+        </p>
+      )}
     </main>
   );
 }

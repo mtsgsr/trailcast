@@ -59,6 +59,19 @@ describe('sanitizeSettings', () => {
     expect(sanitizeSettings({}).wheelGestures).toBe(false);
     expect(sanitizeSettings({ wheelGestures: true }).wheelGestures).toBe(true);
   });
+
+  it('preserves invertWheelDirection boolean and defaults to false', () => {
+    expect(sanitizeSettings({}).invertWheelDirection).toBe(false);
+    expect(sanitizeSettings({ invertWheelDirection: true }).invertWheelDirection).toBe(true);
+  });
+
+  it('preserves valid bypassModifier values and defaults to shift', () => {
+    expect(sanitizeSettings({}).bypassModifier).toBe('shift');
+    expect(sanitizeSettings({ bypassModifier: 'alt' }).bypassModifier).toBe('alt');
+    expect(sanitizeSettings({ bypassModifier: 'ctrl' }).bypassModifier).toBe('ctrl');
+    expect(sanitizeSettings({ bypassModifier: 'none' }).bypassModifier).toBe('none');
+    expect(sanitizeSettings({ bypassModifier: 'meta' }).bypassModifier).toBe('shift');
+  });
 });
 
 describe('exportSettingsJson & parseImportedSettings', () => {
