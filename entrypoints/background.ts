@@ -1,10 +1,21 @@
 import { browser, type Browser } from 'wxt/browser';
-import { isInjectableTab } from '@/src/core/domain-matcher';
+import { resolveToolbarBadge } from '@/src/core/badge-state';
+import { isInjectableTab, toggleSiteExclusion } from '@/src/core/domain-matcher';
 import { createTabInjector } from '@/src/core/tab-injection';
 import type { ActionId } from '@/src/shared/actions';
-import { DEFAULT_SETTINGS } from '@/src/shared/defaults';
-import { isGetTabUrlMessage, isPingAck, isTrailcastMessage } from '@/src/shared/messages';
-import { hasStoredSettings, saveSettings } from '@/src/shared/storage';
+import { DEFAULT_SETTINGS, type TrailcastSettings } from '@/src/shared/defaults';
+import {
+  isGetTabUrlMessage,
+  isPingAck,
+  isTrailcastMessage,
+  type ShowHudNoticeMessage,
+} from '@/src/shared/messages';
+import {
+  hasStoredSettings,
+  loadSettings,
+  saveSettings,
+  subscribeSettings,
+} from '@/src/shared/storage';
 
 async function switchRelativeTab(
   currentTab: Browser.tabs.Tab,
@@ -152,6 +163,51 @@ async function executeAction(
   }
 }
 
+interface ToolbarActionApi {
+  setBadgeText: (details: { text: string; tabId?: number }) => Promise<void> | void;
+  setBadgeBackgroundColor: (details: { color: string; tabId?: number }) => Promise<void> | void;
+  setBadgeTextColor?: (details: { color: string; tabId?: number }) => Promise<void> | void;
+  setTitle: (details: { title: string; tabId?: number }) => Promise<void> | void;
+}
+
+function getToolbarActionApi(): ToolbarActionApi | undefined {
+  const raw = browser as unknown as {
+    action?: ToolbarActionApi;
+    browserAction?: ToolbarActionApi;
+  };
+  return raw.action ?? raw.browserAction;
+}
+
+async function syncTabBadge(
+  tabId: number,
+  url: string | undefined,
+  settings: TrailcastSettings,
+): Promise<void> {
+  const actionApi = getToolbarActionApi();
+  if (!actionApi) return;
+
+  const badge = resolveToolbarBadge(url, settings);
+  try {
+    await actionApi.setBadgeText({ text: badge.text, tabId });
+    await actionApi.setBadgeBackgroundColor({ color: badge.color, tabId });
+    if (badge.text) {
+      await actionApi.setBadgeTextColor?.({ color: '#FFFFFF', tabId });
+    }
+    await actionApi.setTitle({ title: badge.title, tabId });
+  } catch {
+    // Ignore closed tabs or browsers without tab-scoped badge APIs
+  }
+}
+
+async function syncActiveTabBadges(settings: TrailcastSettings): Promise<void> {
+  const tabs = await browser.tabs.query({ active: true });
+  await Promise.allSettled(
+    tabs
+      .filter((tab): tab is Browser.tabs.Tab & { id: number } => typeof tab.id === 'number')
+      .map((tab) => syncTabBadge(tab.id, tab.url, settings)),
+  );
+}
+
 const tabInjector = createTabInjector({
   queryTabs: async () => {
     if (!browser.scripting?.executeScript) return [];
@@ -203,6 +259,18 @@ async function initializeInstallDefaults(): Promise<void> {
 }
 
 export default defineBackground(() => {
+  let cachedSettings: TrailcastSettings = structuredClone(DEFAULT_SETTINGS);
+
+  void loadSettings().then((loaded) => {
+    cachedSettings = loaded;
+    void syncActiveTabBadges(cachedSettings);
+  });
+
+  subscribeSettings((updated) => {
+    cachedSettings = updated;
+    void syncActiveTabBadges(cachedSettings);
+  });
+
   browser.runtime.onInstalled.addListener((details) => {
     if (details.reason === 'install') {
       void initializeInstallDefaults().catch(() => {
@@ -215,24 +283,70 @@ export default defineBackground(() => {
         // Ignore unexpected tab query errors on restricted browser contexts
       });
     }
+
+    void syncActiveTabBadges(cachedSettings);
   });
 
   browser.runtime.onStartup?.addListener(() => {
     void tabInjector.injectOpenTabs().catch(() => {
       // Ignore unexpected tab query errors on browser startup
     });
+    void loadSettings().then((loaded) => {
+      cachedSettings = loaded;
+      void syncActiveTabBadges(cachedSettings);
+    });
   });
 
   browser.tabs.onActivated?.addListener((activeInfo) => {
+    void browser.tabs
+      .get(activeInfo.tabId)
+      .then((tab) => syncTabBadge(activeInfo.tabId, tab.url, cachedSettings))
+      .catch(() => {
+        // Ignore closed tabs during rapid switching
+      });
+
     void tabInjector.handleTabActivated(activeInfo.tabId).catch(() => {
       // Ignore closed or restricted tabs during rapid tab switching
     });
   });
 
   browser.tabs.onUpdated?.addListener((tabId, changeInfo, tab) => {
+    if (changeInfo.url !== undefined || changeInfo.status === 'complete') {
+      void syncTabBadge(tabId, tab.url, cachedSettings);
+    }
     if (!browser.scripting?.executeScript) return;
     void tabInjector.handleTabUpdated(tabId, changeInfo, tab).catch(() => {
       // Ignore closed or restricted tabs during load updates
+    });
+  });
+
+  browser.commands?.onCommand.addListener((command) => {
+    if (command !== 'toggle-site-pause') return;
+    void (async () => {
+      const [activeTab] = await browser.tabs.query({ active: true, currentWindow: true });
+      if (!activeTab?.id) return;
+
+      const current = await loadSettings();
+      const result = toggleSiteExclusion(activeTab.url, current.excludedDomains);
+      if (!result.changed) return;
+
+      const next = await saveSettings({
+        ...current,
+        excludedDomains: result.excludedDomains,
+      });
+      cachedSettings = next;
+      await syncTabBadge(activeTab.id, activeTab.url, next);
+
+      const notice: ShowHudNoticeMessage = {
+        type: 'SHOW_HUD_NOTICE',
+        badge: result.paused ? 'Paused' : 'Active',
+        label: result.paused ? `Paused on ${result.domain}` : `Resumed on ${result.domain}`,
+      };
+      await browser.tabs.sendMessage(activeTab.id, notice, { frameId: 0 }).catch(() => {
+        // Ignore tabs where the content script is unavailable
+      });
+    })().catch(() => {
+      // Ignore unexpected command errors on restricted tabs
     });
   });
 

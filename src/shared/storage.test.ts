@@ -72,6 +72,13 @@ describe('sanitizeSettings', () => {
     expect(sanitizeSettings({ bypassModifier: 'none' }).bypassModifier).toBe('none');
     expect(sanitizeSettings({ bypassModifier: 'meta' }).bypassModifier).toBe('shift');
   });
+
+  it('preserves valid triggerButton values and defaults invalid values to right', () => {
+    expect(sanitizeSettings({}).triggerButton).toBe('right');
+    expect(sanitizeSettings({ triggerButton: 'middle' }).triggerButton).toBe('middle');
+    expect(sanitizeSettings({ triggerButton: 'right' }).triggerButton).toBe('right');
+    expect(sanitizeSettings({ triggerButton: 'left' }).triggerButton).toBe('right');
+  });
 });
 
 describe('exportSettingsJson & parseImportedSettings', () => {

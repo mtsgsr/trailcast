@@ -9,6 +9,7 @@ import {
   DEFAULT_SETTINGS,
   type BypassModifier,
   type TrailcastSettings,
+  type TriggerButton,
 } from '../shared/defaults';
 import { GestureOverlay } from './overlay';
 
@@ -18,6 +19,15 @@ const WHEEL_DELTA_THRESHOLD = 60;
 const WHEEL_COOLDOWN_MS = 100;
 const WHEEL_ACCUM_RESET_MS = 200;
 const MIN_SUBFRAME_DIMENSION = 120;
+
+const SILENT_FEEDBACK_ACTIONS = new Set<ActionId>([
+  'openLinkInBackground',
+  'pinTab',
+  'muteTab',
+  'zoomIn',
+  'zoomOut',
+  'zoomReset',
+]);
 
 export interface GestureControllerOptions {
   initialSettings?: TrailcastSettings;
@@ -30,7 +40,12 @@ export interface GestureControllerOptions {
 
 export interface GestureControllerHandle {
   updateSettings: (next: TrailcastSettings) => void;
+  showNotice: (badge: string, label: string) => void;
   teardown: () => void;
+}
+
+function getTriggerButtonMeta(triggerButton: TriggerButton): { button: number; mask: number } {
+  return triggerButton === 'middle' ? { button: 1, mask: 4 } : { button: 2, mask: 2 };
 }
 
 function isMousePointerEvent(event: Event): boolean {
@@ -86,7 +101,9 @@ export function attachGestureController({
 
   let isTracking = false;
   let trackingMode: 'pointer' | 'mouse' | null = null;
-  let isPointerRightHeld = false;
+  let isPointerTriggerHeld = false;
+  let pointerTriggerButton: number | null = null;
+  let pointerTriggerMask = 0;
   let isPointerLeftHeld = false;
   let isLeftChordPressed = false;
   let isRightChordPressed = false;
@@ -97,6 +114,8 @@ export function attachGestureController({
   let overlayStarted = false;
   let startX = 0;
   let startY = 0;
+  let lastClientX = 0;
+  let lastClientY = 0;
   let startLinkUrl: string | undefined;
   let rockerTriggered = false;
   let wheelTriggered = false;
@@ -105,9 +124,12 @@ export function attachGestureController({
   let lastWheelEventTimestamp = -Infinity;
   let suppressNextContextMenu = false;
   let suppressNextClick = false;
+  let suppressNextAuxClick = false;
   let suppressContextMenuTimer: number | null = null;
   let suppressClickTimer: number | null = null;
-  let compatRightMouseUpTimer: number | null = null;
+  let suppressAuxClickTimer: number | null = null;
+  let compatTriggerMouseUpTimer: number | null = null;
+  let compatTriggerButton: number | null = null;
   let sawRightMouseDownOnPage = false;
   let rightDownResetTimer: number | null = null;
   let lastRightDownTimestamp = 0;
@@ -160,27 +182,33 @@ export function attachGestureController({
       window.clearTimeout(suppressClickTimer);
       suppressClickTimer = null;
     }
-  };
-
-  const clearCompatRightMouseUpSuppression = (): void => {
-    if (compatRightMouseUpTimer !== null) {
-      window.clearTimeout(compatRightMouseUpTimer);
-      compatRightMouseUpTimer = null;
+    if (suppressAuxClickTimer !== null) {
+      window.clearTimeout(suppressAuxClickTimer);
+      suppressAuxClickTimer = null;
     }
-    window.removeEventListener('mouseup', handleCompatRightMouseUp, true);
   };
 
-  const handleCompatRightMouseUp = (event: MouseEvent): void => {
-    if (event.button !== 2) return;
+  const clearCompatTriggerMouseUpSuppression = (): void => {
+    if (compatTriggerMouseUpTimer !== null) {
+      window.clearTimeout(compatTriggerMouseUpTimer);
+      compatTriggerMouseUpTimer = null;
+    }
+    compatTriggerButton = null;
+    window.removeEventListener('mouseup', handleCompatTriggerMouseUp, true);
+  };
+
+  const handleCompatTriggerMouseUp = (event: MouseEvent): void => {
+    if (compatTriggerButton === null || event.button !== compatTriggerButton) return;
     event.stopPropagation();
-    clearCompatRightMouseUpSuppression();
+    clearCompatTriggerMouseUpSuppression();
   };
 
-  const suppressCompatRightMouseUp = (): void => {
-    clearCompatRightMouseUpSuppression();
-    window.addEventListener('mouseup', handleCompatRightMouseUp, true);
-    compatRightMouseUpTimer = window.setTimeout(
-      clearCompatRightMouseUpSuppression,
+  const suppressCompatTriggerMouseUp = (button: number): void => {
+    clearCompatTriggerMouseUpSuppression();
+    compatTriggerButton = button;
+    window.addEventListener('mouseup', handleCompatTriggerMouseUp, true);
+    compatTriggerMouseUpTimer = window.setTimeout(
+      clearCompatTriggerMouseUpSuppression,
       POINTER_MOUSE_DEDUP_MS,
     );
   };
@@ -212,6 +240,16 @@ export function attachGestureController({
     suppressClickTimer = window.setTimeout(() => {
       suppressNextClick = false;
       suppressClickTimer = null;
+    }, 250);
+  };
+
+  const scheduleAuxClickSuppressionClear = (): void => {
+    if (suppressAuxClickTimer !== null) {
+      window.clearTimeout(suppressAuxClickTimer);
+    }
+    suppressAuxClickTimer = window.setTimeout(() => {
+      suppressNextAuxClick = false;
+      suppressAuxClickTimer = null;
     }, 250);
   };
 
@@ -263,7 +301,7 @@ export function attachGestureController({
   };
 
   const detachPointerHoldListenersIfIdle = (): void => {
-    if (!pointerListenersAttached || isTracking || isPointerRightHeld || isPointerLeftHeld) {
+    if (!pointerListenersAttached || isTracking || isPointerTriggerHeld || isPointerLeftHeld) {
       return;
     }
     window.removeEventListener('pointermove', handlePointerMove, true);
@@ -293,7 +331,7 @@ export function attachGestureController({
       overlay.destroy();
     }
 
-    if (!isPointerRightHeld) {
+    if (!isPointerTriggerHeld) {
       window.removeEventListener('mousemove', handleMouseMove, true);
     }
     window.removeEventListener('mouseup', handleMouseUp, true);
@@ -318,7 +356,8 @@ export function attachGestureController({
     ) {
       return;
     }
-    if (!isTracking && (event.buttons & 2) === 0) return;
+    const trackingRightButton = isTracking && settings.triggerButton === 'right';
+    if (!trackingRightButton && (event.buttons & 2) === 0) return;
 
     event.preventDefault();
     event.stopPropagation();
@@ -372,7 +411,9 @@ export function attachGestureController({
   };
 
   const resetPointerHoldState = (): void => {
-    isPointerRightHeld = false;
+    isPointerTriggerHeld = false;
+    pointerTriggerButton = null;
+    pointerTriggerMask = 0;
     isPointerLeftHeld = false;
     isLeftChordPressed = false;
     isRightChordPressed = false;
@@ -410,6 +451,8 @@ export function attachGestureController({
   };
 
   const processTrackingMove = (clientX: number, clientY: number): void => {
+    lastClientX = clientX;
+    lastClientY = clientY;
     const directionAdded = recognizer.move(clientX, clientY);
 
     if (recognizer.isActivated()) {
@@ -432,34 +475,68 @@ export function attachGestureController({
     }
   };
 
-  const finishTrackingStroke = (): void => {
+  const finishTrackingStroke = (releaseButton: number): void => {
     const sequence = recognizer.getSequence();
     const activated = recognizer.isActivated();
     const linkUrl = startLinkUrl;
+    const releaseX = lastClientX;
+    const releaseY = lastClientY;
+    const trailSettings = settings.trail;
     const hadRocker = rockerTriggered;
     const hadWheel = wheelTriggered;
     rockerTriggered = false;
     wheelTriggered = false;
 
-    scheduleRightDownClear();
-    stopTracking(true);
+    if (releaseButton === 2) {
+      scheduleRightDownClear();
+    }
 
     if (hadRocker || hadWheel) {
+      stopTracking(true);
       suppressNextContextMenu = true;
       scheduleContextMenuSuppressionClear();
       return;
     }
 
+    if (activated && releaseButton === 1) {
+      // Suppress the browser's release `auxclick` when a middle-drag gesture ran over a link.
+      suppressNextAuxClick = true;
+      scheduleAuxClickSuppressionClear();
+    }
+
     if (activated && sequence) {
-      // On Windows, `contextmenu` fires on release; suppress it when a gesture ran.
-      suppressNextContextMenu = true;
-      scheduleContextMenuSuppressionClear();
+      if (releaseButton === 2) {
+        // On Windows, `contextmenu` fires on release; suppress it when a gesture ran.
+        suppressNextContextMenu = true;
+        scheduleContextMenuSuppressionClear();
+      }
 
       const actionId = resolveGestureAction(sequence, settings, Boolean(linkUrl));
+      if (actionId && SILENT_FEEDBACK_ACTIONS.has(actionId)) {
+        stopTracking(false);
+        const linkHost = linkUrl
+          ? extractHostname(linkUrl)?.replace(/^www\./, '')
+          : undefined;
+        overlay.flashHud(
+          formatGestureArrows(sequence),
+          formatActionHudLabel(actionId, linkHost),
+          trailSettings,
+          releaseX,
+          releaseY,
+        );
+        onAction(actionId, linkUrl);
+        return;
+      }
+
+      stopTracking(true);
       if (actionId) {
         onAction(actionId, linkUrl);
       }
-    } else if (activated) {
+      return;
+    }
+
+    stopTracking(true);
+    if (activated && releaseButton === 2) {
       suppressNextContextMenu = true;
       scheduleContextMenuSuppressionClear();
     }
@@ -468,12 +545,19 @@ export function attachGestureController({
   const beginStrokeTracking = (event: MouseEvent, mode: 'pointer' | 'mouse'): void => {
     rockerTriggered = false;
     wheelTriggered = false;
+    suppressNextAuxClick = false;
+    if (suppressAuxClickTimer !== null) {
+      window.clearTimeout(suppressAuxClickTimer);
+      suppressAuxClickTimer = null;
+    }
     resetWheelAccum();
     isTracking = true;
     trackingMode = mode;
     overlayStarted = false;
     startX = event.clientX;
     startY = event.clientY;
+    lastClientX = event.clientX;
+    lastClientY = event.clientY;
     startLinkUrl = extractSafeLinkUrl(event.target);
     recognizer = new GestureRecognizer(settings.sensitivity);
     recognizer.start(startX, startY);
@@ -490,8 +574,11 @@ export function attachGestureController({
   };
 
   const handleMouseMove = (event: MouseEvent): void => {
-    if (isPointerRightHeld || (isTracking && trackingMode === 'pointer')) {
-      if ((event.buttons & 2) !== 0) {
+    const trigger = getTriggerButtonMeta(settings.triggerButton);
+
+    if (isPointerTriggerHeld || (isTracking && trackingMode === 'pointer')) {
+      const heldMask = pointerTriggerMask || trigger.mask;
+      if ((event.buttons & heldMask) !== 0) {
         event.stopPropagation();
       }
       return;
@@ -499,8 +586,8 @@ export function attachGestureController({
 
     if (!isTracking || trackingMode !== 'mouse') return;
 
-    // If right button was released outside the viewport, end cleanly
-    if ((event.buttons & 2) === 0) {
+    // If the trigger button was released outside the viewport, end cleanly.
+    if ((event.buttons & trigger.mask) === 0) {
       stopTracking(false);
       return;
     }
@@ -510,9 +597,10 @@ export function attachGestureController({
   };
 
   const handleMouseUp = (event: MouseEvent): void => {
-    if (!isTracking || trackingMode !== 'mouse' || event.button !== 2) return;
+    const trigger = getTriggerButtonMeta(settings.triggerButton);
+    if (!isTracking || trackingMode !== 'mouse' || event.button !== trigger.button) return;
     event.stopPropagation();
-    finishTrackingStroke();
+    finishTrackingStroke(trigger.button);
   };
 
   const handlePointerMove = (event: MouseEvent): void => {
@@ -520,10 +608,12 @@ export function attachGestureController({
 
     // Per Pointer Events spec, pressing/releasing a second button while another is held
     // arrives as `pointermove` with `button` set to the changed button instead of `pointerdown`.
-    if (isPointerRightHeld) {
+    if (isPointerTriggerHeld) {
       event.stopPropagation();
+      const heldButton = pointerTriggerButton ?? 2;
+      const heldMask = pointerTriggerMask || 2;
 
-      if (settings.rockerGestures && event.button === 0 && (event.buttons & 2) !== 0) {
+      if (heldButton === 2 && settings.rockerGestures && event.button === 0 && (event.buttons & 2) !== 0) {
         if ((event.buttons & 1) !== 0) {
           if (
             !isLeftChordPressed &&
@@ -553,15 +643,16 @@ export function attachGestureController({
         isLeftChordPressed = false;
       }
 
-      if ((event.buttons & 2) === 0) {
-        isPointerRightHeld = false;
-        isLeftChordPressed = false;
+      if ((event.buttons & heldMask) === 0) {
+        resetPointerHoldState();
         stopTracking(false);
         detachPointerHoldListenersIfIdle();
         resetWheelAccum();
-        scheduleRightDownClear();
-        if (suppressNextContextMenu) {
-          scheduleContextMenuSuppressionClear();
+        if (heldButton === 2) {
+          scheduleRightDownClear();
+          if (suppressNextContextMenu) {
+            scheduleContextMenuSuppressionClear();
+          }
         }
         return;
       }
@@ -620,25 +711,34 @@ export function attachGestureController({
   const handlePointerUp = (event: MouseEvent): void => {
     if (!isMousePointerEvent(event)) return;
 
-    if (isTracking && trackingMode === 'pointer' && event.button === 2) {
+    if (isTracking && trackingMode === 'pointer' && event.button === (pointerTriggerButton ?? 2)) {
+      const releaseButton = event.button;
       event.stopPropagation();
-      suppressCompatRightMouseUp();
-      isPointerRightHeld = false;
+      suppressCompatTriggerMouseUp(releaseButton);
+      isPointerTriggerHeld = false;
+      pointerTriggerButton = null;
+      pointerTriggerMask = 0;
       isLeftChordPressed = false;
-      finishTrackingStroke();
+      finishTrackingStroke(releaseButton);
       detachPointerHoldListenersIfIdle();
       return;
     }
 
-    if (isPointerRightHeld && (event.button === 2 || (event.buttons & 2) === 0)) {
+    const heldButton = pointerTriggerButton ?? 2;
+    const heldMask = pointerTriggerMask || 2;
+    if (isPointerTriggerHeld && (event.button === heldButton || (event.buttons & heldMask) === 0)) {
       event.stopPropagation();
-      suppressCompatRightMouseUp();
-      isPointerRightHeld = false;
+      suppressCompatTriggerMouseUp(heldButton);
+      isPointerTriggerHeld = false;
+      pointerTriggerButton = null;
+      pointerTriggerMask = 0;
       isLeftChordPressed = false;
       resetWheelAccum();
-      scheduleRightDownClear();
-      if (suppressNextContextMenu) {
-        scheduleContextMenuSuppressionClear();
+      if (heldButton === 2) {
+        scheduleRightDownClear();
+        if (suppressNextContextMenu) {
+          scheduleContextMenuSuppressionClear();
+        }
       }
     }
 
@@ -719,12 +819,15 @@ export function attachGestureController({
       }
     }
 
-    if (event.button !== 2) return;
+    if (event.button === 2) {
+      markRightDownOnPage();
+    }
 
-    markRightDownOnPage();
+    const trigger = getTriggerButtonMeta(settings.triggerButton);
+    if (event.button !== trigger.button) return;
 
     // macOS/Linux emit `contextmenu` on down; allow a quick double right-click to open it.
-    if (settings.doubleRightClickContextMenu) {
+    if (trigger.button === 2 && settings.doubleRightClickContextMenu) {
       const now = Date.now();
       if (now - lastRightDownTimestamp <= DOUBLE_RIGHT_CLICK_WINDOW_MS) {
         lastRightDownTimestamp = 0;
@@ -737,7 +840,9 @@ export function attachGestureController({
 
     // Stop page/canvas drag handlers without preventDefault() so plain right-click still fires contextmenu.
     event.stopPropagation();
-    isPointerRightHeld = true;
+    isPointerTriggerHeld = true;
+    pointerTriggerButton = trigger.button;
+    pointerTriggerMask = trigger.mask;
     isLeftChordPressed = false;
     beginStrokeTracking(event, 'pointer');
   };
@@ -749,17 +854,25 @@ export function attachGestureController({
     }
 
     const now = Date.now();
+    const trigger = getTriggerButtonMeta(settings.triggerButton);
     // Skip compatibility mouse events generated right after a pointer event so
     // gestures, rockers, and double-right-click windows never fire twice.
-    const isActivePointerRightDown = isPointerRightHeld && event.button === 2;
+    const isActivePointerTriggerDown =
+      isPointerTriggerHeld && event.button === (pointerTriggerButton ?? trigger.button);
     const isRecentPointerRocker = now - lastPointerRockerTime < POINTER_MOUSE_DEDUP_MS;
     if (
-      isPointerRightHeld ||
+      isPointerTriggerHeld ||
       isPointerLeftHeld ||
       (event.button === lastPointerDownButton && now - lastPointerDownTime < POINTER_MOUSE_DEDUP_MS) ||
       isRecentPointerRocker
     ) {
-      if (isActivePointerRightDown || isRecentPointerRocker) {
+      if (isActivePointerTriggerDown) {
+        if (trigger.button === 1 && !extractSafeLinkUrl(event.target)) {
+          // Block browser middle-click autoscroll without disrupting plain middle-click on links.
+          event.preventDefault();
+        }
+        event.stopPropagation();
+      } else if (isRecentPointerRocker) {
         event.stopPropagation();
       }
       return;
@@ -802,11 +915,13 @@ export function attachGestureController({
       }
     }
 
-    if (event.button !== 2) return;
+    if (event.button === 2) {
+      markRightDownOnPage();
+    }
 
-    markRightDownOnPage();
+    if (event.button !== trigger.button) return;
 
-    if (settings.doubleRightClickContextMenu) {
+    if (trigger.button === 2 && settings.doubleRightClickContextMenu) {
       if (now - lastRightDownTimestamp <= DOUBLE_RIGHT_CLICK_WINDOW_MS) {
         lastRightDownTimestamp = 0;
         suppressNextContextMenu = false;
@@ -816,6 +931,9 @@ export function attachGestureController({
       suppressNextContextMenu = true;
     }
 
+    if (trigger.button === 1 && !extractSafeLinkUrl(event.target)) {
+      event.preventDefault();
+    }
     event.stopPropagation();
     beginStrokeTracking(event, 'mouse');
   };
@@ -849,6 +967,13 @@ export function attachGestureController({
     suppressNextClick = false;
   };
 
+  const handleAuxClick = (event: MouseEvent): void => {
+    if (!suppressNextAuxClick || event.button !== 1) return;
+    event.preventDefault();
+    event.stopPropagation();
+    suppressNextAuxClick = false;
+  };
+
   const teardown = (): void => {
     resetPointerHoldState();
     stopTracking(false);
@@ -857,7 +982,7 @@ export function attachGestureController({
     resetWheelAccum();
     clearRightDownState();
     clearSuppressionTimers();
-    clearCompatRightMouseUpSuppression();
+    clearCompatTriggerMouseUpSuppression();
     window.removeEventListener('pointerdown', handlePointerDown, true);
     window.removeEventListener('mousedown', handleMouseDown, true);
     window.removeEventListener('mousemove', handleMouseMove, true);
@@ -868,6 +993,7 @@ export function attachGestureController({
     window.removeEventListener('wheel', handleWheel, true);
     window.removeEventListener('contextmenu', handleContextMenu, true);
     window.removeEventListener('click', handleClick, true);
+    window.removeEventListener('auxclick', handleAuxClick, true);
     window.removeEventListener('pageshow', handlePageShow);
   };
 
@@ -875,6 +1001,7 @@ export function attachGestureController({
   window.addEventListener('mousedown', handleMouseDown, true);
   window.addEventListener('contextmenu', handleContextMenu, true);
   window.addEventListener('click', handleClick, true);
+  window.addEventListener('auxclick', handleAuxClick, true);
   window.addEventListener('pageshow', handlePageShow);
   syncWheelListener();
 
@@ -885,6 +1012,9 @@ export function attachGestureController({
         recognizer = new GestureRecognizer(next.sensitivity);
       }
       syncWheelListener();
+    },
+    showNotice(badge: string, label: string) {
+      overlay.flashHud(badge, label, settings.trail);
     },
     teardown,
   };

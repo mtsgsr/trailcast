@@ -1,17 +1,28 @@
 import { useState, type FormEvent } from 'react';
 import { Globe, Plus, Trash2 } from 'lucide-react';
 import { normalizeDomainInput } from '../../core/domain-matcher';
-import { formatBypassModifierLabel, type BypassModifier } from '../../shared/defaults';
+import {
+  formatBypassModifierLabel,
+  formatTriggerButtonLabel,
+  type BypassModifier,
+  type TriggerButton,
+} from '../../shared/defaults';
 
 interface BlocklistManagerProps {
   domains: readonly string[];
   bypassModifier?: BypassModifier;
+  triggerButton?: TriggerButton;
+  pauseShortcut?: string | null;
+  onOpenShortcuts?: () => void;
   onChange: (nextDomains: string[]) => void;
 }
 
 export function BlocklistManager({
   domains,
   bypassModifier = 'shift',
+  triggerButton = 'right',
+  pauseShortcut = 'Alt+Shift+P',
+  onOpenShortcuts,
   onChange,
 }: BlocklistManagerProps) {
   const [input, setInput] = useState('');
@@ -47,14 +58,38 @@ export function BlocklistManager({
           Excluded Sites
         </h2>
         <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
-          Disable gestures on web apps that use right-click dragging. Subdomains and embedded
-          frames are automatically included.
+          Disable gestures on web apps that use native drag behavior. Subdomains and embedded
+          frames are automatically included.{' '}
+          {pauseShortcut ? (
+            <>
+              Press <strong>{pauseShortcut}</strong> on any page to pause or resume Trailcast
+              there.
+            </>
+          ) : (
+            <>No pause shortcut is currently assigned in your browser.</>
+          )}
+          {onOpenShortcuts && (
+            <>
+              {' '}
+              <button
+                type="button"
+                onClick={onOpenShortcuts}
+                className="font-medium text-rose-600 underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-rose-600 dark:text-rose-400"
+              >
+                {pauseShortcut ? 'Change shortcut' : 'Set shortcut'}
+              </button>
+              .
+            </>
+          )}
           {bypassModifier !== 'none' && (
             <>
               {' '}
-              Tip: hold{' '}
-              <strong>{formatBypassModifierLabel(bypassModifier)} + right-click</strong> to
-              bypass gestures once on any site without excluding it.
+              Or hold{' '}
+              <strong>
+                {formatBypassModifierLabel(bypassModifier)} +{' '}
+                {formatTriggerButtonLabel(triggerButton).toLowerCase()}
+              </strong>{' '}
+              to bypass gestures once without excluding the site.
             </>
           )}
         </p>

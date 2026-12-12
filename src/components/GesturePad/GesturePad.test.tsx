@@ -156,4 +156,63 @@ describe('GesturePad', () => {
 
     expect(screen.getByTestId('recorded-sequence')).toHaveTextContent(/draw or click/i);
   });
+
+  it('records gestures dragged with the middle mouse button', () => {
+    render(
+      <GesturePad
+        mode="record"
+        initialSequence=""
+        settings={DEFAULT_SETTINGS}
+        onApply={vi.fn()}
+        onCancel={vi.fn()}
+      />,
+    );
+
+    const canvas = screen.getByLabelText('Draw gesture pad') as HTMLCanvasElement;
+    vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue({
+      x: 100,
+      y: 300,
+      top: 300,
+      left: 100,
+      width: 400,
+      height: 176,
+      right: 500,
+      bottom: 476,
+      toJSON: () => ({}),
+    } as DOMRect);
+
+    dispatchPointer(canvas, 'pointerdown', { button: 1, buttons: 4, clientX: 200, clientY: 380 });
+    dispatchPointer(canvas, 'pointermove', { buttons: 4, clientX: 260, clientY: 380 });
+    dispatchPointer(canvas, 'pointermove', { buttons: 4, clientX: 260, clientY: 320 });
+    dispatchPointer(canvas, 'pointerup', { button: 1, buttons: 0, clientX: 260, clientY: 320 });
+
+    expect(screen.getByTestId('recorded-sequence').textContent?.trim()).toBe('→ ↑');
+  });
+
+  it('shows cancel cue for unassigned sequences in sandbox mode', () => {
+    render(
+      <GesturePad
+        mode="sandbox"
+        settings={{ ...DEFAULT_SETTINGS, bindings: {} }}
+      />,
+    );
+
+    const canvas = screen.getByLabelText('Test mouse gesture sandbox pad') as HTMLCanvasElement;
+    vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue({
+      x: 100,
+      y: 300,
+      top: 300,
+      left: 100,
+      width: 400,
+      height: 176,
+      right: 500,
+      bottom: 476,
+      toJSON: () => ({}),
+    } as DOMRect);
+
+    dispatchPointer(canvas, 'pointerdown', { button: 2, buttons: 2, clientX: 200, clientY: 380 });
+    dispatchPointer(canvas, 'pointermove', { buttons: 2, clientX: 260, clientY: 380 });
+
+    expect(screen.getByTestId('pad-hud')).toHaveTextContent('Unassigned · release to cancel');
+  });
 });

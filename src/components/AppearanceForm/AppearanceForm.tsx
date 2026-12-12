@@ -1,8 +1,10 @@
 import {
   TRAIL_COLOR_SWATCHES,
+  formatTriggerButtonLabel,
   type BypassModifier,
   type HudPosition,
   type TrailcastSettings,
+  type TriggerButton,
 } from '../../shared/defaults';
 import { GesturePad } from '../GesturePad/GesturePad';
 
@@ -18,6 +20,11 @@ const BYPASS_MODIFIER_OPTIONS: ReadonlyArray<{ value: BypassModifier; label: str
   { value: 'alt', label: 'Alt' },
   { value: 'ctrl', label: 'Ctrl' },
   { value: 'none', label: 'Off' },
+];
+
+const TRIGGER_BUTTON_OPTIONS: ReadonlyArray<{ value: TriggerButton; label: string }> = [
+  { value: 'right', label: 'Right-click' },
+  { value: 'middle', label: 'Middle-click' },
 ];
 
 interface AppearanceFormProps {
@@ -279,7 +286,38 @@ export function AppearanceForm({ settings, onChange }: AppearanceFormProps) {
           </div>
 
           <div className="space-y-3 border-t border-zinc-200 pt-4 dark:border-zinc-800">
-            <label className="flex items-start justify-between gap-3">
+            <div className="space-y-1.5">
+              <span className="block text-sm font-medium text-zinc-800 dark:text-zinc-200">
+                Trigger button
+              </span>
+              <p className="text-xs text-zinc-500 dark:text-zinc-400">
+                Choose which mouse button starts stroke gestures.
+              </p>
+              <div className="grid grid-cols-2 gap-1.5 pt-1" role="group" aria-label="Trigger button">
+                {TRIGGER_BUTTON_OPTIONS.map((option) => {
+                  const selected = settings.triggerButton === option.value;
+                  return (
+                    <button
+                      key={option.value}
+                      type="button"
+                      aria-pressed={selected}
+                      onClick={() =>
+                        onChange((prev) => ({ ...prev, triggerButton: option.value }))
+                      }
+                      className={`rounded-md px-2.5 py-1.5 text-xs font-medium transition focus-visible:outline-2 focus-visible:outline-rose-600 ${
+                        selected
+                          ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900'
+                          : 'border border-zinc-200 bg-zinc-50 text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-700'
+                      }`}
+                    >
+                      {option.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <label className="flex items-start justify-between gap-3 border-t border-zinc-200 pt-3 dark:border-zinc-800">
               <div>
                 <span className="block text-sm font-medium text-zinc-800 dark:text-zinc-200">
                   Rocker gestures
@@ -342,35 +380,37 @@ export function AppearanceForm({ settings, onChange }: AppearanceFormProps) {
               </label>
             )}
 
-            <label className="flex items-start justify-between gap-3">
-              <div>
-                <span className="block text-sm font-medium text-zinc-800 dark:text-zinc-200">
-                  Double right-click for context menu (macOS / Linux)
-                </span>
-                <span className="text-xs text-zinc-500 dark:text-zinc-400">
-                  Suppresses the first context menu on mouse down and opens it on a quick
-                  second right-click.
-                </span>
-              </div>
-              <input
-                type="checkbox"
-                checked={settings.doubleRightClickContextMenu}
-                onChange={(e) =>
-                  onChange((prev) => ({
-                    ...prev,
-                    doubleRightClickContextMenu: e.target.checked,
-                  }))
-                }
-                className="mt-1 h-4 w-4 shrink-0 accent-rose-600"
-              />
-            </label>
+            {settings.triggerButton === 'right' && (
+              <label className="flex items-start justify-between gap-3">
+                <div>
+                  <span className="block text-sm font-medium text-zinc-800 dark:text-zinc-200">
+                    Double right-click for context menu (macOS / Linux)
+                  </span>
+                  <span className="text-xs text-zinc-500 dark:text-zinc-400">
+                    Suppresses the first context menu on mouse down and opens it on a quick
+                    second right-click.
+                  </span>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={settings.doubleRightClickContextMenu}
+                  onChange={(e) =>
+                    onChange((prev) => ({
+                      ...prev,
+                      doubleRightClickContextMenu: e.target.checked,
+                    }))
+                  }
+                  className="mt-1 h-4 w-4 shrink-0 accent-rose-600"
+                />
+              </label>
+            )}
 
             <div className="space-y-1.5 border-t border-zinc-200 pt-3 dark:border-zinc-800">
               <span className="block text-sm font-medium text-zinc-800 dark:text-zinc-200">
                 Bypass modifier
               </span>
               <p className="text-xs text-zinc-500 dark:text-zinc-400">
-                Hold this key while right-clicking to temporarily bypass gestures on any site.
+                Hold this key while using {formatTriggerButtonLabel(settings.triggerButton).toLowerCase()} to temporarily bypass gestures on any site.
               </p>
               <div className="grid grid-cols-4 gap-1.5 pt-1" role="group" aria-label="Bypass modifier">
                 {BYPASS_MODIFIER_OPTIONS.map((option) => {

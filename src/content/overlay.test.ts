@@ -1,9 +1,10 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_SETTINGS } from '../shared/defaults';
 import { GestureOverlay } from './overlay';
 
 describe('GestureOverlay', () => {
   afterEach(() => {
+    vi.useRealTimers();
     document.documentElement
       .querySelectorAll('[data-trailcast-overlay="true"]')
       .forEach((node) => node.remove());
@@ -37,6 +38,26 @@ describe('GestureOverlay', () => {
     );
 
     overlay.destroy();
+    expect(document.documentElement.querySelectorAll('[data-trailcast-overlay="true"]')).toHaveLength(
+      0,
+    );
+  });
+
+  it('flashes a HUD notice and cleans it up after hold and fade timers', () => {
+    vi.useFakeTimers();
+    const overlay = new GestureOverlay();
+
+    overlay.flashHud('↗', 'Open Link · github.com', { ...DEFAULT_SETTINGS.trail, showHud: true });
+    expect(document.documentElement.querySelectorAll('[data-trailcast-overlay="true"]')).toHaveLength(
+      1,
+    );
+
+    vi.advanceTimersByTime(700);
+    expect(document.documentElement.querySelectorAll('[data-trailcast-overlay="true"]')).toHaveLength(
+      0,
+    );
+
+    overlay.flashHud('↗', 'Hidden notice', { ...DEFAULT_SETTINGS.trail, showHud: false });
     expect(document.documentElement.querySelectorAll('[data-trailcast-overlay="true"]')).toHaveLength(
       0,
     );

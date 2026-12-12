@@ -55,4 +55,35 @@ describe('BlocklistManager', () => {
     await user.click(screen.getByRole('button', { name: /remove figma\.com/i }));
     expect(onChange).toHaveBeenCalledWith(['maps.google.com']);
   });
+
+  it('displays the configured pause shortcut or unassigned notice and opens shortcut settings', async () => {
+    const user = userEvent.setup();
+    const onOpenShortcuts = vi.fn();
+
+    const { rerender } = render(
+      <BlocklistManager
+        domains={[]}
+        pauseShortcut="Ctrl+Shift+K"
+        onOpenShortcuts={onOpenShortcuts}
+        onChange={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByText('Ctrl+Shift+K')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /change shortcut/i }));
+    expect(onOpenShortcuts).toHaveBeenCalledTimes(1);
+
+    rerender(
+      <BlocklistManager
+        domains={[]}
+        pauseShortcut={null}
+        onOpenShortcuts={onOpenShortcuts}
+        onChange={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByText(/no pause shortcut/i)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /set shortcut/i }));
+    expect(onOpenShortcuts).toHaveBeenCalledTimes(2);
+  });
 });

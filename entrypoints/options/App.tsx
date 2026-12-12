@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { browser } from 'wxt/browser';
 import { Archive, Ban, Check, MousePointerClick, Palette, X } from 'lucide-react';
 import { AppearanceForm } from '@/src/components/AppearanceForm/AppearanceForm';
 import { BackupPanel } from '@/src/components/BackupPanel/BackupPanel';
@@ -7,6 +8,7 @@ import { GesturePad } from '@/src/components/GesturePad/GesturePad';
 import { GestureTable } from '@/src/components/GestureTable/GestureTable';
 import { useSettings } from '@/src/hooks/use-settings';
 import { formatGestureArrows } from '@/src/shared/actions';
+import { formatTriggerButtonLabel } from '@/src/shared/defaults';
 
 type SectionId = 'gestures' | 'appearance' | 'excluded' | 'backup';
 
@@ -27,6 +29,36 @@ export function App() {
   const [showWelcome, setShowWelcome] = useState(
     () => new URLSearchParams(window.location.search).get('welcome') === '1',
   );
+  const [pauseShortcut, setPauseShortcut] = useState<string | null>('Alt+Shift+P');
+
+  useEffect(() => {
+    const syncPauseShortcut = () => {
+      void browser.commands
+        ?.getAll?.()
+        .then((commands) => {
+          const match = commands.find((cmd) => cmd.name === 'toggle-site-pause');
+          setPauseShortcut(match?.shortcut || null);
+        })
+        .catch(() => {
+          // Keep existing label if the commands API is unavailable
+        });
+    };
+
+    syncPauseShortcut();
+    window.addEventListener('focus', syncPauseShortcut);
+    return () => window.removeEventListener('focus', syncPauseShortcut);
+  }, []);
+
+  const openShortcutSettings = () => {
+    const commandsApi = browser.commands as unknown as
+      | { openShortcutSettings?: () => Promise<void> }
+      | undefined;
+    if (typeof commandsApi?.openShortcutSettings === 'function') {
+      void commandsApi.openShortcutSettings().catch(() => {});
+      return;
+    }
+    void browser.tabs.create({ url: 'chrome://extensions/shortcuts' }).catch(() => {});
+  };
 
   const dismissWelcome = () => {
     setShowWelcome(false);
@@ -116,8 +148,8 @@ export function App() {
                     Welcome to Trailcast — Quick Start
                   </h2>
                   <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
-                    Hold right-click and drag on any webpage to trigger an action. Try it on
-                    the pad below:
+                    Hold {formatTriggerButtonLabel(settings.triggerButton).toLowerCase()} and drag on
+                    any webpage to trigger an action. Try it on the pad below:
                   </p>
                 </div>
 
@@ -198,6 +230,9 @@ export function App() {
                 <BlocklistManager
                   domains={settings.excludedDomains}
                   bypassModifier={settings.bypassModifier}
+                  triggerButton={settings.triggerButton}
+                  pauseShortcut={pauseShortcut}
+                  onOpenShortcuts={openShortcutSettings}
                   onChange={(excludedDomains) => void updateSettings({ excludedDomains })}
                 />
               )}

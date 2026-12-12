@@ -1194,4 +1194,219 @@ describe('attachGestureController', () => {
     expect(onPointerUp).toHaveBeenCalledTimes(1);
     expect(onAction).not.toHaveBeenCalled();
   });
+
+  it('tracks middle-click gestures while suppressing autoscroll and preserving plain link clicks', () => {
+    const onAction = vi.fn();
+    const controller = attachGestureController({
+      initialSettings: { ...DEFAULT_SETTINGS, triggerButton: 'middle' },
+      onAction,
+    });
+    cleanup = controller.teardown;
+
+    // Non-link mousedown(1) prevents default browser autoscroll and runs gesture
+    document.body.dispatchEvent(
+      createPointerEvent('pointerdown', {
+        button: 1,
+        buttons: 4,
+        clientX: 200,
+        clientY: 200,
+        bubbles: true,
+        cancelable: true,
+      }),
+    );
+    const nonLinkMouseDown = new MouseEvent('mousedown', {
+      button: 1,
+      buttons: 4,
+      clientX: 200,
+      clientY: 200,
+      bubbles: true,
+      cancelable: true,
+    });
+    document.body.dispatchEvent(nonLinkMouseDown);
+    window.dispatchEvent(
+      createPointerEvent('pointermove', { buttons: 4, clientX: 260, clientY: 200 }),
+    );
+    window.dispatchEvent(
+      createPointerEvent('pointermove', { buttons: 4, clientX: 260, clientY: 140 }),
+    );
+    window.dispatchEvent(
+      createPointerEvent('pointerup', { button: 1, buttons: 0, clientX: 260, clientY: 140 }),
+    );
+
+    expect(nonLinkMouseDown.defaultPrevented).toBe(true);
+    expect(onAction).toHaveBeenNthCalledWith(1, 'newTab', undefined);
+
+    // Plain middle-click on an anchor link must leave native link opening intact
+    const link = document.createElement('a');
+    link.href = 'https://example.com/docs';
+    document.body.appendChild(link);
+
+    link.dispatchEvent(
+      createPointerEvent('pointerdown', {
+        button: 1,
+        buttons: 4,
+        clientX: 200,
+        clientY: 200,
+        bubbles: true,
+        cancelable: true,
+      }),
+    );
+    const plainLinkMouseDown = new MouseEvent('mousedown', {
+      button: 1,
+      buttons: 4,
+      clientX: 200,
+      clientY: 200,
+      bubbles: true,
+      cancelable: true,
+    });
+    link.dispatchEvent(plainLinkMouseDown);
+    window.dispatchEvent(
+      createPointerEvent('pointerup', { button: 1, buttons: 0, clientX: 200, clientY: 200 }),
+    );
+    const plainAuxClick = new MouseEvent('auxclick', {
+      button: 1,
+      bubbles: true,
+      cancelable: true,
+    });
+    window.dispatchEvent(plainAuxClick);
+
+    expect(plainLinkMouseDown.defaultPrevented).toBe(false);
+    expect(plainAuxClick.defaultPrevented).toBe(false);
+    expect(onAction).toHaveBeenCalledTimes(1);
+
+    // Dragging with middle button on a link runs link override and suppresses auxclick
+    link.dispatchEvent(
+      createPointerEvent('pointerdown', {
+        button: 1,
+        buttons: 4,
+        clientX: 200,
+        clientY: 200,
+        bubbles: true,
+        cancelable: true,
+      }),
+    );
+    window.dispatchEvent(
+      createPointerEvent('pointermove', { buttons: 4, clientX: 260, clientY: 200 }),
+    );
+    window.dispatchEvent(
+      createPointerEvent('pointermove', { buttons: 4, clientX: 260, clientY: 140 }),
+    );
+    window.dispatchEvent(
+      createPointerEvent('pointerup', { button: 1, buttons: 0, clientX: 260, clientY: 140 }),
+    );
+    const gestureAuxClick = new MouseEvent('auxclick', {
+      button: 1,
+      bubbles: true,
+      cancelable: true,
+    });
+    window.dispatchEvent(gestureAuxClick);
+
+    expect(onAction).toHaveBeenNthCalledWith(2, 'openLinkInBackground', 'https://example.com/docs');
+    expect(gestureAuxClick.defaultPrevented).toBe(true);
+
+    // Right-click stays completely native in middle-click mode
+    document.body.dispatchEvent(
+      createPointerEvent('pointerdown', {
+        button: 2,
+        buttons: 2,
+        clientX: 200,
+        clientY: 200,
+        bubbles: true,
+      }),
+    );
+    window.dispatchEvent(
+      createPointerEvent('pointermove', { buttons: 2, clientX: 260, clientY: 200 }),
+    );
+    window.dispatchEvent(
+      createPointerEvent('pointerup', { button: 2, buttons: 0, clientX: 260, clientY: 200 }),
+    );
+    const rightMenu = new MouseEvent('contextmenu', {
+      button: 2,
+      bubbles: true,
+      cancelable: true,
+    });
+    window.dispatchEvent(rightMenu);
+
+    expect(rightMenu.defaultPrevented).toBe(false);
+    expect(onAction).toHaveBeenCalledTimes(2);
+  });
+
+  it('bypasses middle-click tracking when the bypass modifier is held', () => {
+    const onAction = vi.fn();
+    const controller = attachGestureController({
+      initialSettings: { ...DEFAULT_SETTINGS, triggerButton: 'middle' },
+      onAction,
+    });
+    cleanup = controller.teardown;
+
+    const canvas = document.createElement('canvas');
+    const onPointerDown = vi.fn();
+    const onMouseDown = vi.fn();
+    canvas.addEventListener('pointerdown', onPointerDown);
+    canvas.addEventListener('mousedown', onMouseDown);
+    document.body.appendChild(canvas);
+
+    canvas.dispatchEvent(
+      createPointerEvent('pointerdown', {
+        button: 1,
+        buttons: 4,
+        shiftKey: true,
+        clientX: 200,
+        clientY: 200,
+        bubbles: true,
+      }),
+    );
+    const mouseDownEvent = new MouseEvent('mousedown', {
+      button: 1,
+      buttons: 4,
+      shiftKey: true,
+      clientX: 200,
+      clientY: 200,
+      bubbles: true,
+      cancelable: true,
+    });
+    canvas.dispatchEvent(mouseDownEvent);
+    window.dispatchEvent(
+      createPointerEvent('pointermove', { buttons: 4, shiftKey: true, clientX: 260, clientY: 200 }),
+    );
+    window.dispatchEvent(
+      createPointerEvent('pointermove', { buttons: 4, shiftKey: true, clientX: 260, clientY: 140 }),
+    );
+    window.dispatchEvent(
+      createPointerEvent('pointerup', { button: 1, buttons: 0, shiftKey: true, clientX: 260, clientY: 140 }),
+    );
+
+    expect(onPointerDown).toHaveBeenCalledTimes(1);
+    expect(onMouseDown).toHaveBeenCalledTimes(1);
+    expect(mouseDownEvent.defaultPrevented).toBe(false);
+    expect(onAction).not.toHaveBeenCalled();
+  });
+
+  it('shows transient HUD notices and hides them after the hold and fade timers', () => {
+    vi.useFakeTimers();
+    const controller = attachGestureController({
+      initialSettings: DEFAULT_SETTINGS,
+      onAction: vi.fn(),
+    });
+    cleanup = controller.teardown;
+
+    controller.showNotice('Paused', 'Paused on excalidraw.com');
+    expect(document.documentElement.querySelectorAll('[data-trailcast-overlay="true"]')).toHaveLength(
+      1,
+    );
+
+    vi.advanceTimersByTime(700);
+    expect(document.documentElement.querySelectorAll('[data-trailcast-overlay="true"]')).toHaveLength(
+      0,
+    );
+
+    controller.updateSettings({
+      ...DEFAULT_SETTINGS,
+      trail: { ...DEFAULT_SETTINGS.trail, showHud: false },
+    });
+    controller.showNotice('Active', 'Resumed on excalidraw.com');
+    expect(document.documentElement.querySelectorAll('[data-trailcast-overlay="true"]')).toHaveLength(
+      0,
+    );
+  });
 });

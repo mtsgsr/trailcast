@@ -18,6 +18,12 @@ export interface PingAck {
   ok: true;
 }
 
+export interface ShowHudNoticeMessage {
+  type: 'SHOW_HUD_NOTICE';
+  badge: string;
+  label: string;
+}
+
 export type TrailcastMessage = ExecuteActionMessage;
 
 function isSafeWebUrl(value: string): boolean {
@@ -78,5 +84,18 @@ export function isPingAck(value: unknown): value is PingAck {
     typeof value === 'object' &&
     value !== null &&
     (value as Record<string, unknown>).ok === true
+  );
+}
+
+export function isShowHudNoticeMessage(value: unknown): value is ShowHudNoticeMessage {
+  if (typeof value !== 'object' || value === null) {
+    return false;
+  }
+
+  const record = value as Record<string, unknown>;
+  return (
+    record.type === 'SHOW_HUD_NOTICE' &&
+    typeof record.badge === 'string' &&
+    typeof record.label === 'string'
   );
 }

@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { isGetTabUrlMessage, isPingAck, isPingMessage, isTrailcastMessage } from './messages';
+import {
+  isGetTabUrlMessage,
+  isPingAck,
+  isPingMessage,
+  isShowHudNoticeMessage,
+  isTrailcastMessage,
+} from './messages';
 
 describe('isTrailcastMessage', () => {
   it('accepts valid EXECUTE_ACTION messages without linkUrl', () => {
@@ -75,5 +81,20 @@ describe('PING handshake type guards', () => {
     expect(isPingAck({ ok: 'true' })).toBe(false);
     expect(isPingAck(null)).toBe(false);
     expect(isPingAck(true)).toBe(false);
+  });
+
+  it('accepts valid SHOW_HUD_NOTICE messages and rejects malformed payloads', () => {
+    expect(
+      isShowHudNoticeMessage({
+        type: 'SHOW_HUD_NOTICE',
+        badge: 'Paused',
+        label: 'Paused on excalidraw.com',
+      }),
+    ).toBe(true);
+    expect(isShowHudNoticeMessage({ type: 'SHOW_HUD_NOTICE', badge: 123, label: 'ok' })).toBe(
+      false,
+    );
+    expect(isShowHudNoticeMessage({ type: 'PING' })).toBe(false);
+    expect(isShowHudNoticeMessage(null)).toBe(false);
   });
 });

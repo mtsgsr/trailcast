@@ -1,7 +1,11 @@
 import { browser } from 'wxt/browser';
 import { attachGestureController } from '@/src/content/gesture-controller';
 import type { ActionId } from '@/src/shared/actions';
-import { isPingMessage, type TrailcastMessage } from '@/src/shared/messages';
+import {
+  isPingMessage,
+  isShowHudNoticeMessage,
+  type TrailcastMessage,
+} from '@/src/shared/messages';
 import { loadSettings, subscribeSettings } from '@/src/shared/storage';
 
 const TEARDOWN_EVENT = 'trailcast:teardown';
@@ -83,6 +87,11 @@ export default defineContentScript({
     ): void => {
       if (isPingMessage(message)) {
         sendResponse({ ok: true });
+        return;
+      }
+
+      if (isShowHudNoticeMessage(message) && window.self === window.top) {
+        controller.showNotice(message.badge, message.label);
       }
     };
 

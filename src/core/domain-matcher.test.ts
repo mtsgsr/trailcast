@@ -5,6 +5,7 @@ import {
   isInjectableTab,
   isRestrictedBrowserUrl,
   normalizeDomainInput,
+  toggleSiteExclusion,
 } from './domain-matcher';
 
 describe('extractHostname', () => {
@@ -92,5 +93,30 @@ describe('isInjectableTab', () => {
       false,
     );
     expect(isInjectableTab({ id: 1, url: 'file:///C:/Users/demo/index.html' })).toBe(false);
+  });
+});
+
+describe('toggleSiteExclusion', () => {
+  it('adds normalized hostname when site is not excluded', () => {
+    expect(toggleSiteExclusion('https://www.Excalidraw.com/board', ['figma.com'])).toEqual({
+      changed: true,
+      domain: 'excalidraw.com',
+      paused: true,
+      excludedDomains: ['figma.com', 'excalidraw.com'],
+    });
+  });
+
+  it('removes exact or parent-matching domains when resuming site', () => {
+    expect(toggleSiteExclusion('https://app.figma.com/file/1', ['figma.com', 'miro.com'])).toEqual({
+      changed: true,
+      domain: 'app.figma.com',
+      paused: false,
+      excludedDomains: ['miro.com'],
+    });
+  });
+
+  it('returns changed: false for empty or restricted browser URLs', () => {
+    expect(toggleSiteExclusion(undefined, [])).toEqual({ changed: false });
+    expect(toggleSiteExclusion('chrome://settings', [])).toEqual({ changed: false });
   });
 });

@@ -80,7 +80,7 @@ export function GesturePad({
   }, []);
 
   const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    if (e.button !== 0 && e.button !== 2) return;
+    if (e.button !== 0 && e.button !== 1 && e.button !== 2) return;
     e.preventDefault();
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -107,7 +107,7 @@ export function GesturePad({
 
   const handlePointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
     if (!drawingRef.current) return;
-    if ((e.buttons & 3) === 0) {
+    if ((e.buttons & 7) === 0) {
       handlePointerUp();
       return;
     }
@@ -124,7 +124,9 @@ export function GesturePad({
       updateSequence(nextSeq);
       if (mode === 'sandbox') {
         const actionId = resolveGestureAction(nextSeq, settings, false);
-        setSandboxAction(actionId ? getActionDefinition(actionId).label : 'Unassigned');
+        setSandboxAction(
+          actionId ? getActionDefinition(actionId).label : 'Unassigned · release to cancel',
+        );
       }
     }
 
@@ -200,7 +202,7 @@ export function GesturePad({
                   style={{ backgroundColor: settings.trail.color }}
                 />
                 <span className="text-xs font-semibold text-zinc-200">
-                  {sandboxAction ?? 'Unassigned'}
+                  {sandboxAction ?? 'Unassigned · release to cancel'}
                 </span>
               </div>
             )}
@@ -214,6 +216,12 @@ export function GesturePad({
           onPointerUp={handlePointerUp}
           onPointerCancel={handlePointerUp}
           onLostPointerCapture={handlePointerUp}
+          onMouseDown={(e) => {
+            if (e.button === 1) e.preventDefault();
+          }}
+          onAuxClick={(e) => {
+            if (e.button === 1) e.preventDefault();
+          }}
           onContextMenu={(e) => e.preventDefault()}
           aria-label={
             mode === 'record' ? 'Draw gesture pad' : 'Test mouse gesture sandbox pad'
@@ -225,7 +233,7 @@ export function GesturePad({
           <span data-testid="recorded-sequence" className="font-medium text-zinc-700 dark:text-zinc-200">
             {sequence ? formatGestureArrows(sequence) : 'Draw or click directions below'}
           </span>
-          <span>Drag with left or right button</span>
+          <span>Drag with left, middle, or right button</span>
         </div>
       </div>
 

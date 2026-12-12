@@ -94,3 +94,48 @@ export function isInjectableTab(tab: {
   }
   return extractHostname(tab.url) !== null && !isRestrictedBrowserUrl(tab.url);
 }
+
+export type ToggleSiteExclusionResult =
+  | { changed: false }
+  | { changed: true; domain: string; paused: boolean; excludedDomains: string[] };
+
+export function toggleSiteExclusion(
+  url: string | undefined,
+  excludedDomains: readonly string[],
+): ToggleSiteExclusionResult {
+  if (!url || isRestrictedBrowserUrl(url)) {
+    return { changed: false };
+  }
+
+  const rawHostname = extractHostname(url);
+  if (!rawHostname) {
+    return { changed: false };
+  }
+
+  const domain = normalizeDomainInput(rawHostname) ?? rawHostname;
+  const currentlyExcluded = isDomainExcluded(url, excludedDomains);
+
+  if (currentlyExcluded) {
+    return {
+      changed: true,
+      domain,
+      paused: false,
+      excludedDomains: excludedDomains.filter(
+        (item) =>
+          !(
+            domain === item ||
+            domain.endsWith(`.${item}`) ||
+            rawHostname === item ||
+            rawHostname.endsWith(`.${item}`)
+          ),
+      ),
+    };
+  }
+
+  return {
+    changed: true,
+    domain,
+    paused: true,
+    excludedDomains: [...excludedDomains, domain],
+  };
+}

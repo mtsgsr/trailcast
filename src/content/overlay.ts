@@ -117,6 +117,7 @@ export class GestureOverlay {
   private pendingPoints: Point[] = [];
   private rafId: number | null = null;
   private fadeTimerId: number | null = null;
+  private holdTimerId: number | null = null;
 
   start(x: number, y: number, appearance: TrailAppearance): void {
     this.destroy();
@@ -233,14 +234,53 @@ export class GestureOverlay {
       this.labelEl.classList.remove('tc-unassigned');
       this.dotEl.style.opacity = '1';
     } else {
-      this.labelEl.textContent = 'Unassigned';
+      this.labelEl.textContent = 'Unassigned · release to cancel';
       this.labelEl.classList.add('tc-unassigned');
       this.dotEl.style.opacity = '0.45';
     }
     this.hud.classList.add('tc-visible');
   }
 
+  /**
+   * Briefly shows a HUD-only confirmation pill (no trail canvas allocation)
+   * for silent background actions or pause/resume notices, then fades out.
+   */
+  flashHud(
+    arrows: string,
+    actionLabel: string,
+    appearance: TrailAppearance,
+    x?: number,
+    y?: number,
+    holdMs = 380,
+  ): void {
+    if (!appearance.showHud) {
+      this.destroy();
+      return;
+    }
+
+    const hudPosition =
+      appearance.hudPosition === 'cursor' && (x === undefined || y === undefined)
+        ? 'top'
+        : appearance.hudPosition;
+
+    this.start(x ?? 0, y ?? 0, {
+      ...appearance,
+      enabled: false,
+      hudPosition,
+    });
+    this.updateHud(arrows, actionLabel);
+    this.holdTimerId = window.setTimeout(() => {
+      this.holdTimerId = null;
+      this.fadeOut(180);
+    }, holdMs);
+  }
+
   fadeOut(durationMs = 120): void {
+    if (this.holdTimerId !== null) {
+      window.clearTimeout(this.holdTimerId);
+      this.holdTimerId = null;
+    }
+
     if (!this.host || !this.root) {
       this.destroy();
       return;
@@ -268,6 +308,11 @@ export class GestureOverlay {
   }
 
   destroy(): void {
+    if (this.holdTimerId !== null) {
+      window.clearTimeout(this.holdTimerId);
+      this.holdTimerId = null;
+    }
+
     if (this.fadeTimerId !== null) {
       window.clearTimeout(this.fadeTimerId);
       this.fadeTimerId = null;

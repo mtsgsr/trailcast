@@ -14,10 +14,11 @@ import {
   isDomainExcluded,
   isRestrictedBrowserUrl,
   normalizeDomainInput,
+  toggleSiteExclusion,
 } from '@/src/core/domain-matcher';
 import { useSettings } from '@/src/hooks/use-settings';
 import { ACTION_CATALOG, formatGestureArrows, type ActionId } from '@/src/shared/actions';
-import { formatBypassModifierLabel } from '@/src/shared/defaults';
+import { formatBypassModifierLabel, formatTriggerButtonLabel } from '@/src/shared/defaults';
 
 const PREVIEW_LIMIT = 4;
 
@@ -62,20 +63,10 @@ export function App() {
   };
 
   const toggleCurrentSite = () => {
-    if (!siteDomain) return;
     void updateSettings((prev) => {
-      const nextDomains = siteExcluded
-        ? prev.excludedDomains.filter(
-            (d) =>
-              !(
-                siteDomain === d ||
-                siteDomain.endsWith(`.${d}`) ||
-                rawHostname === d ||
-                rawHostname?.endsWith(`.${d}`)
-              ),
-          )
-        : [...prev.excludedDomains, siteDomain];
-      return { ...prev, excludedDomains: nextDomains };
+      const result = toggleSiteExclusion(tabUrl, prev.excludedDomains);
+      if (!result.changed) return prev;
+      return { ...prev, excludedDomains: result.excludedDomains };
     });
   };
 
@@ -119,7 +110,7 @@ export function App() {
         <div>
           <span className="block text-sm font-medium">Mouse Gestures</span>
           <span className="text-xs text-zinc-500 dark:text-zinc-400">
-            Right-click drag anywhere on pages
+            {formatTriggerButtonLabel(settings.triggerButton)} drag anywhere on pages
           </span>
         </div>
         <button
@@ -229,7 +220,7 @@ export function App() {
 
       {settings.enabled && !restricted && !siteExcluded && settings.bypassModifier !== 'none' && (
         <p className="text-center text-[11px] text-zinc-500 dark:text-zinc-400">
-          Hold <strong className="font-medium text-zinc-700 dark:text-zinc-300">{formatBypassModifierLabel(settings.bypassModifier)} + right-click</strong> to bypass gestures once.
+          Hold <strong className="font-medium text-zinc-700 dark:text-zinc-300">{formatBypassModifierLabel(settings.bypassModifier)} + {formatTriggerButtonLabel(settings.triggerButton).toLowerCase()}</strong> to bypass gestures once.
         </p>
       )}
     </main>

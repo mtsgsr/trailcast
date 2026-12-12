@@ -2,6 +2,11 @@ import type { ActionId } from './actions';
 
 export type HudPosition = 'center' | 'top' | 'bottom' | 'cursor';
 export type BypassModifier = 'shift' | 'alt' | 'ctrl' | 'none';
+export type TriggerButton = 'right' | 'middle';
+
+export function formatTriggerButtonLabel(triggerButton: TriggerButton): string {
+  return triggerButton === 'middle' ? 'Middle-click' : 'Right-click';
+}
 
 export function formatBypassModifierLabel(modifier: BypassModifier): string {
   switch (modifier) {
@@ -36,6 +41,7 @@ export interface TrailcastSettings {
   linkBindings: Record<string, ActionId>;
   trail: TrailAppearance;
   sensitivity: GestureSensitivity;
+  triggerButton: TriggerButton;
   rockerGestures: boolean;
   wheelGestures: boolean;
   invertWheelDirection: boolean;
@@ -79,6 +85,7 @@ export const DEFAULT_SETTINGS: TrailcastSettings = {
     minSegmentDistance: 24,
     activationDistance: 12,
   },
+  triggerButton: 'right',
   rockerGestures: false,
   wheelGestures: false,
   invertWheelDirection: false,

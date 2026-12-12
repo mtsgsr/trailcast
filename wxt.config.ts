@@ -14,6 +14,15 @@ export default defineConfig({
         ? ['storage', 'tabs', 'sessions']
         : ['storage', 'tabs', 'sessions', 'scripting'],
     ...(browser === 'firefox' ? {} : { host_permissions: ['<all_urls>'] }),
+    commands: {
+      'toggle-site-pause': {
+        suggested_key: {
+          default: 'Alt+Shift+P',
+          mac: 'Alt+Shift+P',
+        },
+        description: 'Pause or resume Trailcast on the current site',
+      },
+    },
     icons: {
       16: 'icon/16.png',
       32: 'icon/32.png',

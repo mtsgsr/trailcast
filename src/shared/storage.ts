@@ -6,6 +6,7 @@ import {
   type BypassModifier,
   type HudPosition,
   type TrailcastSettings,
+  type TriggerButton,
 } from './defaults';
 
 const STORAGE_KEY = 'trailcastSettings';
@@ -13,6 +14,7 @@ const VALID_SEQUENCE_RE = /^[UDLR]{1,8}$/;
 const HEX_COLOR_RE = /^#[0-9a-fA-F]{6}$/;
 const VALID_HUD_POSITIONS = new Set<HudPosition>(['center', 'top', 'bottom', 'cursor']);
 const VALID_BYPASS_MODIFIERS = new Set<BypassModifier>(['shift', 'alt', 'ctrl', 'none']);
+const VALID_TRIGGER_BUTTONS = new Set<TriggerButton>(['right', 'middle']);
 
 function clamp(value: unknown, min: number, max: number, fallback: number): number {
   if (typeof value !== 'number' || !Number.isFinite(value)) {
@@ -118,6 +120,11 @@ export function sanitizeSettings(raw: unknown): TrailcastSettings {
       typeof record.rockerGestures === 'boolean'
         ? record.rockerGestures
         : DEFAULT_SETTINGS.rockerGestures,
+    triggerButton:
+      typeof record.triggerButton === 'string' &&
+      VALID_TRIGGER_BUTTONS.has(record.triggerButton as TriggerButton)
+        ? (record.triggerButton as TriggerButton)
+        : DEFAULT_SETTINGS.triggerButton,
     wheelGestures:
       typeof record.wheelGestures === 'boolean'
         ? record.wheelGestures
