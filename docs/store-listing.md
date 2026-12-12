@@ -41,7 +41,7 @@ Trailcast runs zero analytics and makes zero network requests.
 
 - 1280x800 screenshot showing an active gesture trail and center HUD on a webpage.
 - 1280x800 screenshot showing the Settings gestures table and recorder dialog.
-- 1280x800 screenshot showing Appearance & Feel with the live test pad.
+- 1280x800 screenshot showing the Appearance or Behavior settings tab with the live test pad.
 - 1280x800 screenshot showing the toolbar popup with site pause controls.
 - 440x280 small promotional tile.
 - 128x128 store icon from `public/icon/128.png`.

@@ -44,7 +44,7 @@ Browser settings pages and extension stores block all extension scripts. Test ge
 
 ## Run checks and build packages
 
-Run the commands below to check types, run the 99 unit and component tests, and create release archives.
+Run the commands below to check types, run the 109 unit and component tests, and create release archives.
 
 ```sh
 pnpm typecheck
@@ -58,8 +58,9 @@ pnpm zip:firefox
 - `entrypoints/content.ts` mounts the gesture controller in web tabs and frames at `document_start` and answers background readiness pings.
 - `src/content/overlay.ts` allocates a HiDPI canvas inside a closed shadow root during a stroke, frees GPU memory on release, and flashes HUD confirmation pills for silent actions and pause notices.
 - `src/content/gesture-controller.ts` tracks pointer and mouse strokes for right-click or middle-click triggers, repeated rocker clicks, paced wheel tab switching, bypass modifiers, and link overrides.
-- `entrypoints/background.ts` handles tab, session, zoom, and window commands, syncs toolbar status badges, binds the `Alt+Shift+P` site pause shortcut, and injects restored or waking tabs.
-- `src/core/` holds the pure gesture recognizer, domain matching, badge state, and tab injection logic.
+- `entrypoints/background.ts` handles tab, session, zoom, and window commands, enforces window-scoped wheel switch pacing, syncs toolbar status badges, binds the `Alt+Shift+P` site pause shortcut, and injects restored or waking tabs.
+- `src/core/` holds the pure gesture recognizer, domain matching, badge state, window-scoped wheel switch throttle, and tab injection logic.
+- `public/_locales/` holds English (`en`) and Brazilian Portuguese (`pt_BR`) WebExtension locale messages, loaded through `src/shared/i18n.ts`.
 - `entrypoints/popup/` and `entrypoints/options/` contain the React and Tailwind CSS interfaces.
 
 ## Documentation
