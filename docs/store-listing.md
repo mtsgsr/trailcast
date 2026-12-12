@@ -26,7 +26,7 @@ Default bindings include:
 - Down then Left: Close Window
 - Left then Right: New Private Window
 - Right then Left: Mute or Unmute Tab
-- Up then Down: Copy Link URL when started on a link
+- Up then Down: Copy Page URL, or Copy Link URL when started on a link
 
 Customize every action in Settings with a visual recorder, live test pad, adjustable trail color, width, and opacity, and a per-site exclusion list for web apps that need native right-click dragging.
 
