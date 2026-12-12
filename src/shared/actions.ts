@@ -133,3 +133,31 @@ export function formatGestureArrows(sequence: string): string {
     .map((char) => DIRECTION_ARROWS[char as GestureDirection] ?? char)
     .join(' ');
 }
+
+export interface BoundShortcutItem {
+  id: ActionId;
+  label: string;
+  arrows: string;
+  isLink: boolean;
+}
+
+export function getBoundShortcuts(
+  bindings: Record<string, ActionId>,
+  linkBindings: Record<string, ActionId>,
+): BoundShortcutItem[] {
+  const collectFromPool = (pool: Record<string, ActionId>, isLink: boolean): BoundShortcutItem[] => {
+    const seqByAction = new Map<ActionId, string>();
+    for (const [seq, id] of Object.entries(pool)) {
+      if (!seqByAction.has(id)) seqByAction.set(id, seq);
+    }
+
+    return ACTION_CATALOG.flatMap((action) => {
+      const seq = seqByAction.get(action.id);
+      return seq
+        ? [{ id: action.id, label: getActionLabel(action.id), arrows: formatGestureArrows(seq), isLink }]
+        : [];
+    });
+  };
+
+  return [...collectFromPool(bindings, false), ...collectFromPool(linkBindings, true)];
+}

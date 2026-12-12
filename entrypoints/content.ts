@@ -1,6 +1,7 @@
 import { browser } from 'wxt/browser';
 import { copyTextToClipboard } from '@/src/content/clipboard';
 import { attachGestureController } from '@/src/content/gesture-controller';
+import { getScrollBehavior } from '@/src/content/scroll';
 import type { ActionId } from '@/src/shared/actions';
 import {
   isPingMessage,
@@ -19,7 +20,7 @@ function dispatchAction(
   getPageUrl: () => string = () => window.location.href,
 ): void {
   if (actionId === 'scrollTop') {
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    window.scrollTo({ top: 0, behavior: getScrollBehavior() });
     return;
   }
 
@@ -28,17 +29,23 @@ function dispatchAction(
       document.documentElement?.scrollHeight ?? 0,
       document.body?.scrollHeight ?? 0,
     );
-    window.scrollTo({ top: scrollHeight, behavior: 'smooth' });
+    window.scrollTo({ top: scrollHeight, behavior: getScrollBehavior() });
     return;
   }
 
   if (actionId === 'scrollPageUp') {
-    window.scrollBy({ top: -Math.round(window.innerHeight * 0.85), behavior: 'smooth' });
+    window.scrollBy({
+      top: -Math.round(window.innerHeight * 0.85),
+      behavior: getScrollBehavior(),
+    });
     return;
   }
 
   if (actionId === 'scrollPageDown') {
-    window.scrollBy({ top: Math.round(window.innerHeight * 0.85), behavior: 'smooth' });
+    window.scrollBy({
+      top: Math.round(window.innerHeight * 0.85),
+      behavior: getScrollBehavior(),
+    });
     return;
   }
 

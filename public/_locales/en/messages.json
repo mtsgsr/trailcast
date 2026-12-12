@@ -566,6 +566,18 @@
   "backupRestored": {
     "message": "Restored default settings."
   },
+  "backupRestoredBindings": {
+    "message": "Restored default gesture bindings."
+  },
+  "backupResetBindingsHint": {
+    "message": "Restores default gesture and link bindings while keeping your appearance, behavior, and excluded sites."
+  },
+  "backupResetBindingsButton": {
+    "message": "Reset Gestures Only"
+  },
+  "backupConfirmResetBindings": {
+    "message": "Confirm Gesture Reset"
+  },
   "backupResetHeading": {
     "message": "Reset to Defaults"
   },

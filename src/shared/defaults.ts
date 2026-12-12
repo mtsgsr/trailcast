@@ -79,6 +79,7 @@ export const DEFAULT_BINDINGS: Record<string, ActionId> = {
   DL: 'closeWindow',
   LR: 'newPrivateWindow',
   RL: 'muteTab',
+  UD: 'copyUrl',
 };
 
 export const DEFAULT_LINK_BINDINGS: Record<string, ActionId> = {

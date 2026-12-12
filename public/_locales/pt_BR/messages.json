@@ -566,6 +566,18 @@
   "backupRestored": {
     "message": "Configurações padrão restauradas."
   },
+  "backupRestoredBindings": {
+    "message": "Gestos padrão restaurados."
+  },
+  "backupResetBindingsHint": {
+    "message": "Restaura os gestos padrão e atalhos de links mantendo sua aparência, comportamento e sites ignorados."
+  },
+  "backupResetBindingsButton": {
+    "message": "Redefinir apenas gestos"
+  },
+  "backupConfirmResetBindings": {
+    "message": "Confirmar redefinição de gestos"
+  },
   "backupResetHeading": {
     "message": "Restaurar padrões"
   },

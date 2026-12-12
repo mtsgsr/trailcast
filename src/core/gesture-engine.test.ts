@@ -151,12 +151,12 @@ describe('resolveGestureAction', () => {
     expect(resolveGestureAction('DL', DEFAULT_SETTINGS, false)).toBe('closeWindow');
     expect(resolveGestureAction('LR', DEFAULT_SETTINGS, false)).toBe('newPrivateWindow');
     expect(resolveGestureAction('RL', DEFAULT_SETTINGS, false)).toBe('muteTab');
+    expect(resolveGestureAction('UD', DEFAULT_SETTINGS, false)).toBe('copyUrl');
   });
 
   it('returns null for unassigned or empty sequences', () => {
     expect(resolveGestureAction('', DEFAULT_SETTINGS, false)).toBeNull();
     expect(resolveGestureAction('LD', DEFAULT_SETTINGS, false)).toBeNull();
-    expect(resolveGestureAction('UD', DEFAULT_SETTINGS, false)).toBeNull();
     expect(resolveGestureAction('LRUD', DEFAULT_SETTINGS, false)).toBeNull();
   });
 });

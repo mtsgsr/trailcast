@@ -17,7 +17,11 @@ import { GesturePad } from '@/src/components/GesturePad/GesturePad';
 import { GestureTable } from '@/src/components/GestureTable/GestureTable';
 import { useSettings } from '@/src/hooks/use-settings';
 import { formatGestureArrows, getActionLabel } from '@/src/shared/actions';
-import { formatTriggerButtonLabel } from '@/src/shared/defaults';
+import {
+  DEFAULT_BINDINGS,
+  DEFAULT_LINK_BINDINGS,
+  formatTriggerButtonLabel,
+} from '@/src/shared/defaults';
 import { t, type MessageKey } from '@/src/shared/i18n';
 import { parseOptionsSectionHash, type OptionsSectionId } from '@/src/shared/options-section';
 
@@ -292,6 +296,13 @@ export function App() {
                     await updateSettings(imported);
                   }}
                   onReset={resetSettings}
+                  onResetBindings={async () => {
+                    await updateSettings((prev) => ({
+                      ...prev,
+                      bindings: { ...DEFAULT_BINDINGS },
+                      linkBindings: { ...DEFAULT_LINK_BINDINGS },
+                    }));
+                  }}
                 />
               )}
             </>

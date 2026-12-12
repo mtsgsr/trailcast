@@ -17,12 +17,7 @@ import {
   toggleSiteExclusion,
 } from '@/src/core/domain-matcher';
 import { useSettings } from '@/src/hooks/use-settings';
-import {
-  ACTION_CATALOG,
-  formatGestureArrows,
-  getActionLabel,
-  type ActionId,
-} from '@/src/shared/actions';
+import { getBoundShortcuts } from '@/src/shared/actions';
 import { formatBypassModifierLabel, formatTriggerButtonLabel } from '@/src/shared/defaults';
 import { t } from '@/src/shared/i18n';
 
@@ -44,18 +39,10 @@ export function App() {
       });
   }, []);
 
-  const boundShortcuts = useMemo(() => {
-    const seqByAction = new Map<ActionId, string>();
-    for (const [seq, id] of Object.entries(settings.bindings)) {
-      if (!seqByAction.has(id)) seqByAction.set(id, seq);
-    }
-    return ACTION_CATALOG.flatMap((action) => {
-      const seq = seqByAction.get(action.id);
-      return seq
-        ? [{ id: action.id, label: getActionLabel(action.id), arrows: formatGestureArrows(seq) }]
-        : [];
-    });
-  }, [settings.bindings]);
+  const boundShortcuts = useMemo(
+    () => getBoundShortcuts(settings.bindings, settings.linkBindings),
+    [settings.bindings, settings.linkBindings],
+  );
 
   const visibleShortcuts = showAllShortcuts
     ? boundShortcuts
@@ -177,9 +164,16 @@ export function App() {
           <>
             <ul role="list" className="space-y-1.5">
               {visibleShortcuts.map((item) => (
-                <li key={item.id} className="flex items-center justify-between gap-2">
-                  <span className="truncate text-zinc-600 dark:text-zinc-400">
-                    {item.label}
+                <li key={`${item.isLink ? 'link' : 'std'}-${item.id}`} className="flex items-center justify-between gap-2">
+                  <span className="flex min-w-0 items-center gap-1.5">
+                    <span className="truncate text-zinc-600 dark:text-zinc-400">
+                      {item.label}
+                    </span>
+                    {item.isLink && (
+                      <span className="shrink-0 rounded bg-zinc-200/80 px-1.5 py-0.5 text-[10px] font-medium text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400">
+                        {t('badgeLinkOverride')}
+                      </span>
+                    )}
                   </span>
                   <span className="shrink-0 font-semibold tracking-wider text-zinc-900 dark:text-zinc-100">
                     {item.arrows}

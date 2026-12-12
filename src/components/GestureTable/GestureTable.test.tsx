@@ -29,7 +29,7 @@ describe('GestureTable', () => {
     render(<GestureTable settings={DEFAULT_SETTINGS} onUpdateBindings={vi.fn()} />);
 
     expect(screen.getByText('Pin / Unpin Tab')).toBeInTheDocument();
-    const assignedChip = screen.getByRole('button', { name: /assigned \(17\)/i });
+    const assignedChip = screen.getByRole('button', { name: /assigned \(18\)/i });
     expect(assignedChip).toHaveAttribute('aria-pressed', 'false');
 
     await user.click(assignedChip);
