@@ -1,9 +1,14 @@
 import { isValidActionId, type ActionId } from './actions';
 
+export type ActionSource = 'stroke' | 'rocker' | 'wheel';
+
+const VALID_ACTION_SOURCES = new Set<ActionSource>(['stroke', 'rocker', 'wheel']);
+
 export interface ExecuteActionMessage {
   type: 'EXECUTE_ACTION';
   actionId: ActionId;
   linkUrl?: string;
+  source?: ActionSource;
 }
 
 export interface GetTabUrlMessage {
@@ -56,6 +61,15 @@ export function isTrailcastMessage(value: unknown): value is TrailcastMessage {
 
   if (record.linkUrl !== undefined) {
     if (typeof record.linkUrl !== 'string' || !isSafeWebUrl(record.linkUrl)) {
+      return false;
+    }
+  }
+
+  if (record.source !== undefined) {
+    if (
+      typeof record.source !== 'string' ||
+      !VALID_ACTION_SOURCES.has(record.source as ActionSource)
+    ) {
       return false;
     }
   }

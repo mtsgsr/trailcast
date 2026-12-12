@@ -3,11 +3,12 @@ import { Pencil, Search, X } from 'lucide-react';
 import {
   ACTION_CATALOG,
   formatGestureArrows,
-  getActionDefinition,
+  getActionLabel,
   type ActionCategory,
   type ActionId,
 } from '../../shared/actions';
-import type { TrailcastSettings } from '../../shared/defaults';
+import { formatTriggerButtonLabel, type TrailcastSettings } from '../../shared/defaults';
+import { t, type MessageKey } from '../../shared/i18n';
 import { GesturePad } from '../GesturePad/GesturePad';
 
 interface GestureTableProps {
@@ -18,13 +19,13 @@ interface GestureTableProps {
   ) => void;
 }
 
-const CATEGORIES: ReadonlyArray<{ id: 'all' | ActionCategory; label: string }> = [
-  { id: 'all', label: 'All' },
-  { id: 'navigation', label: 'Navigation' },
-  { id: 'tabs', label: 'Tabs' },
-  { id: 'scroll', label: 'Scroll' },
-  { id: 'links', label: 'Links' },
-  { id: 'windows', label: 'Windows' },
+const CATEGORIES: ReadonlyArray<{ id: 'all' | ActionCategory; labelKey: MessageKey }> = [
+  { id: 'all', labelKey: 'category_all' },
+  { id: 'navigation', labelKey: 'category_navigation' },
+  { id: 'tabs', labelKey: 'category_tabs' },
+  { id: 'scroll', labelKey: 'category_scroll' },
+  { id: 'links', labelKey: 'category_links' },
+  { id: 'windows', labelKey: 'category_windows' },
 ];
 
 export function GestureTable({ settings, onUpdateBindings }: GestureTableProps) {
@@ -63,9 +64,11 @@ export function GestureTable({ settings, onUpdateBindings }: GestureTableProps) 
     return ACTION_CATALOG.filter((action) => {
       if (category !== 'all' && action.category !== category) return false;
       if (!normalizedQuery) return true;
+      const localizedLabel = getActionLabel(action.id).toLowerCase();
+      const localizedCategory = t(`category_${action.category}` as MessageKey).toLowerCase();
       return (
-        action.label.toLowerCase().includes(normalizedQuery) ||
-        action.category.toLowerCase().includes(normalizedQuery)
+        localizedLabel.includes(normalizedQuery) ||
+        localizedCategory.includes(normalizedQuery)
       );
     });
   }, [category, query]);
@@ -75,7 +78,7 @@ export function GestureTable({ settings, onUpdateBindings }: GestureTableProps) 
     const pool = editingAction.isLink ? settings.linkBindings : settings.bindings;
     const existingId = pool[draftSequence];
     if (!existingId || existingId === editingAction.actionId) return null;
-    return getActionDefinition(existingId).label;
+    return getActionLabel(existingId);
   }, [draftSequence, editingAction, settings.bindings, settings.linkBindings]);
 
   const openRecorder = (actionId: ActionId, isLink: boolean) => {
@@ -114,11 +117,10 @@ export function GestureTable({ settings, onUpdateBindings }: GestureTableProps) 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-100">
-            Gesture Bindings
+            {t('gesturesHeading')}
           </h2>
           <p className="mt-0.5 text-sm text-zinc-600 dark:text-zinc-400">
-            Hold right-click and drag to trigger actions. Link actions override standard
-            bindings when starting over a link.
+            {t('gesturesSubtitle', formatTriggerButtonLabel(settings.triggerButton).toLowerCase())}
           </p>
         </div>
 
@@ -129,16 +131,16 @@ export function GestureTable({ settings, onUpdateBindings }: GestureTableProps) 
           />
           <input
             type="search"
-            aria-label="Filter actions"
+            aria-label={t('gesturesFilterAria')}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Filter actions..."
+            placeholder={t('gesturesFilterPlaceholder')}
             className="w-full rounded-md border border-zinc-300 bg-white py-1.5 pr-3 pl-8 text-sm text-zinc-900 placeholder:text-zinc-400 focus-visible:outline-2 focus-visible:outline-rose-600 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
           />
         </div>
       </div>
 
-      <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Action categories">
+      <div className="flex flex-wrap gap-1.5" role="tablist" aria-label={t('gesturesCategoriesAria')}>
         {CATEGORIES.map((cat) => {
           const active = category === cat.id;
           return (
@@ -154,7 +156,7 @@ export function GestureTable({ settings, onUpdateBindings }: GestureTableProps) 
                   : 'border border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-100 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800'
               }`}
             >
-              {cat.label}
+              {t(cat.labelKey)}
             </button>
           );
         })}
@@ -163,13 +165,14 @@ export function GestureTable({ settings, onUpdateBindings }: GestureTableProps) 
       <div className="overflow-hidden rounded-lg border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900">
         {filteredActions.length === 0 ? (
           <p role="status" className="px-4 py-8 text-center text-sm text-zinc-500">
-            No actions match "{query}".
+            {t('gesturesNoMatch', query)}
           </p>
         ) : (
           <ul role="list" className="divide-y divide-zinc-200 dark:divide-zinc-800">
             {filteredActions.map((action) => {
               const seq = sequenceForAction.get(action.id);
               const isLink = Boolean(action.linkOnly);
+              const actionLabel = getActionLabel(action.id);
               return (
                 <li
                   key={action.id}
@@ -177,10 +180,12 @@ export function GestureTable({ settings, onUpdateBindings }: GestureTableProps) 
                 >
                   <div className="flex items-center gap-2.5">
                     <span className="text-sm font-medium text-zinc-900 dark:text-zinc-100">
-                      {action.label}
+                      {actionLabel}
                     </span>
                     <span className="rounded bg-zinc-100 px-1.5 py-0.5 text-[11px] font-medium capitalize text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400">
-                      {isLink ? 'link override' : action.category}
+                      {isLink
+                        ? t('badgeLinkOverride')
+                        : t(`category_${action.category}` as MessageKey)}
                     </span>
                   </div>
 
@@ -190,7 +195,7 @@ export function GestureTable({ settings, onUpdateBindings }: GestureTableProps) 
                         {formatGestureArrows(seq)}
                       </span>
                     ) : (
-                      <span className="text-xs text-zinc-400">Unassigned</span>
+                      <span className="text-xs text-zinc-400">{t('gesturesUnassigned')}</span>
                     )}
 
                     <button
@@ -199,13 +204,13 @@ export function GestureTable({ settings, onUpdateBindings }: GestureTableProps) 
                       className="inline-flex items-center gap-1 rounded-md border border-zinc-200 bg-white px-2.5 py-1 text-xs font-medium text-zinc-700 transition hover:bg-zinc-100 focus-visible:outline-2 focus-visible:outline-rose-600 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700"
                     >
                       <Pencil className="h-3 w-3" aria-hidden="true" />
-                      {seq ? 'Edit' : 'Record'}
+                      {seq ? t('gesturesEdit') : t('gesturesRecord')}
                     </button>
 
                     {seq && (
                       <button
                         type="button"
-                        aria-label={`Clear ${action.label} gesture`}
+                        aria-label={t('gesturesClearAria', actionLabel)}
                         onClick={() => handleClearBinding(action.id, isLink)}
                         className="inline-flex h-7 w-7 items-center justify-center rounded-md text-zinc-400 transition hover:bg-zinc-100 hover:text-rose-600 focus-visible:outline-2 focus-visible:outline-rose-600 dark:hover:bg-zinc-800 dark:hover:text-rose-400"
                       >
@@ -238,10 +243,10 @@ export function GestureTable({ settings, onUpdateBindings }: GestureTableProps) 
                 id="record-dialog-title"
                 className="text-base font-semibold text-zinc-900 dark:text-zinc-100"
               >
-                Record Gesture — {getActionDefinition(editingAction.actionId).label}
+                {t('recordModalTitle', getActionLabel(editingAction.actionId))}
               </h3>
               <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
-                Draw on the pad below or enter directions with the arrow buttons.
+                {t('recordModalSubtitle')}
               </p>
             </div>
 

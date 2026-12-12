@@ -1,4 +1,5 @@
 import type { TrailcastSettings } from '../shared/defaults';
+import { t } from '../shared/i18n';
 import { isDomainExcluded, isRestrictedBrowserUrl } from './domain-matcher';
 
 export interface ToolbarBadgeState {
@@ -15,7 +16,7 @@ export function resolveToolbarBadge(
     return {
       text: 'OFF',
       color: '#71717A',
-      title: 'Trailcast (Paused globally)',
+      title: t('badgeTitlePausedGlobal'),
     };
   }
 
@@ -23,13 +24,13 @@ export function resolveToolbarBadge(
     return {
       text: '||',
       color: '#D97706',
-      title: 'Trailcast (Paused on this site)',
+      title: t('badgeTitlePausedSite'),
     };
   }
 
   return {
     text: '',
     color: '#E11D48',
-    title: 'Trailcast',
+    title: t('badgeTitleActive'),
   };
 }

@@ -1,4 +1,5 @@
 import type { TrailAppearance } from '../shared/defaults';
+import { t } from '../shared/i18n';
 
 interface Point {
   x: number;
@@ -234,7 +235,7 @@ export class GestureOverlay {
       this.labelEl.classList.remove('tc-unassigned');
       this.dotEl.style.opacity = '1';
     } else {
-      this.labelEl.textContent = 'Unassigned · release to cancel';
+      this.labelEl.textContent = t('hudUnassignedCancel');
       this.labelEl.classList.add('tc-unassigned');
       this.dotEl.style.opacity = '0.45';
     }

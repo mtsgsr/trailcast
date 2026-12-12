@@ -7,6 +7,7 @@ import {
 } from '../shared/actions';
 import {
   DEFAULT_SETTINGS,
+  WHEEL_SPEED_PRESETS,
   type BypassModifier,
   type TrailcastSettings,
   type TriggerButton,
@@ -15,8 +16,6 @@ import { GestureOverlay } from './overlay';
 
 const DOUBLE_RIGHT_CLICK_WINDOW_MS = 400;
 const POINTER_MOUSE_DEDUP_MS = 100;
-const WHEEL_DELTA_THRESHOLD = 60;
-const WHEEL_COOLDOWN_MS = 100;
 const WHEEL_ACCUM_RESET_MS = 200;
 const MIN_SUBFRAME_DIMENSION = 120;
 
@@ -36,6 +35,7 @@ export interface GestureControllerOptions {
   isSubframe?: () => boolean;
   getViewportSize?: () => { width: number; height: number };
   onAction: (actionId: ActionId, linkUrl?: string) => void;
+  onWheelAction?: (actionId: ActionId) => void;
 }
 
 export interface GestureControllerHandle {
@@ -94,6 +94,7 @@ export function attachGestureController({
   isSubframe = () => window.self !== window.top,
   getViewportSize = () => ({ width: window.innerWidth, height: window.innerHeight }),
   onAction,
+  onWheelAction,
 }: GestureControllerOptions): GestureControllerHandle {
   let settings: TrailcastSettings = initialSettings;
   let recognizer = new GestureRecognizer(settings.sensitivity);
@@ -381,12 +382,14 @@ export function attachGestureController({
     }
     lastWheelEventTimestamp = now;
 
-    if (now - lastWheelSwitchTimestamp < WHEEL_COOLDOWN_MS) {
+    const { cooldownMs, deltaThreshold } = WHEEL_SPEED_PRESETS[settings.wheelSpeed];
+
+    if (now - lastWheelSwitchTimestamp < cooldownMs) {
       return;
     }
 
     wheelDeltaAccum += event.deltaY;
-    if (Math.abs(wheelDeltaAccum) < WHEEL_DELTA_THRESHOLD) {
+    if (Math.abs(wheelDeltaAccum) < deltaThreshold) {
       return;
     }
 
@@ -400,7 +403,7 @@ export function attachGestureController({
         : 'nextTab';
     wheelDeltaAccum = 0;
     lastWheelSwitchTimestamp = now;
-    onAction(action);
+    (onWheelAction ?? onAction)(action);
   };
 
   const syncWheelListener = (): void => {

@@ -65,6 +65,15 @@ describe('sanitizeSettings', () => {
     expect(sanitizeSettings({ invertWheelDirection: true }).invertWheelDirection).toBe(true);
   });
 
+  it('preserves valid wheelSpeed values and defaults invalid values to normal', () => {
+    expect(sanitizeSettings({}).wheelSpeed).toBe('normal');
+    expect(sanitizeSettings({ wheelSpeed: 'fast' }).wheelSpeed).toBe('fast');
+    expect(sanitizeSettings({ wheelSpeed: 'normal' }).wheelSpeed).toBe('normal');
+    expect(sanitizeSettings({ wheelSpeed: 'slow' }).wheelSpeed).toBe('slow');
+    expect(sanitizeSettings({ wheelSpeed: 'turbo' }).wheelSpeed).toBe('normal');
+    expect(sanitizeSettings({ wheelSpeed: 123 }).wheelSpeed).toBe('normal');
+  });
+
   it('preserves valid bypassModifier values and defaults to shift', () => {
     expect(sanitizeSettings({}).bypassModifier).toBe('shift');
     expect(sanitizeSettings({ bypassModifier: 'alt' }).bypassModifier).toBe('alt');

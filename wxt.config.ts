@@ -8,7 +8,8 @@ export default defineConfig({
   }),
   manifest: ({ browser }) => ({
     name: 'Trailcast',
-    description: 'Fast, customizable mouse gestures for your browser.',
+    description: '__MSG_extDescription__',
+    default_locale: 'en',
     permissions:
       browser === 'firefox'
         ? ['storage', 'tabs', 'sessions']
@@ -20,7 +21,7 @@ export default defineConfig({
           default: 'Alt+Shift+P',
           mac: 'Alt+Shift+P',
         },
-        description: 'Pause or resume Trailcast on the current site',
+        description: '__MSG_commandToggleSitePause__',
       },
     },
     icons: {

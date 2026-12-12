@@ -136,7 +136,7 @@ describe('attachGestureController', () => {
 
     const wheelUp = new WheelEvent('wheel', { deltaY: -100, cancelable: true });
     window.dispatchEvent(wheelUp);
-    vi.advanceTimersByTime(120);
+    vi.advanceTimersByTime(200);
     const wheelDown = new WheelEvent('wheel', { deltaY: 100, cancelable: true });
     window.dispatchEvent(wheelDown);
 
@@ -281,7 +281,7 @@ describe('attachGestureController', () => {
     // Newly activated tab receives wheel ticks while right button is already held (buttons: 2)
     const tick1 = new WheelEvent('wheel', { deltaY: 100, buttons: 2, cancelable: true });
     window.dispatchEvent(tick1);
-    vi.advanceTimersByTime(120);
+    vi.advanceTimersByTime(200);
     const tick2 = new WheelEvent('wheel', { deltaY: 100, buttons: 2, cancelable: true });
     window.dispatchEvent(tick2);
 
@@ -318,30 +318,33 @@ describe('attachGestureController', () => {
     });
     cleanup = controller.teardown;
 
-    // Three 20px smooth-scroll events accumulate to 60px -> 1 tab switch
-    const s1 = new WheelEvent('wheel', { deltaY: 20, buttons: 2, cancelable: true });
-    const s2 = new WheelEvent('wheel', { deltaY: 20, buttons: 2, cancelable: true });
-    const s3 = new WheelEvent('wheel', { deltaY: 20, buttons: 2, cancelable: true });
+    // Four 25px smooth-scroll events accumulate to 100px -> 1 tab switch (normal preset)
+    const s1 = new WheelEvent('wheel', { deltaY: 25, buttons: 2, cancelable: true });
+    const s2 = new WheelEvent('wheel', { deltaY: 25, buttons: 2, cancelable: true });
+    const s3 = new WheelEvent('wheel', { deltaY: 25, buttons: 2, cancelable: true });
+    const s4 = new WheelEvent('wheel', { deltaY: 25, buttons: 2, cancelable: true });
     window.dispatchEvent(s1);
     window.dispatchEvent(s2);
+    window.dispatchEvent(s3);
     expect(onAction).not.toHaveBeenCalled();
 
-    window.dispatchEvent(s3);
+    window.dispatchEvent(s4);
     expect(s1.defaultPrevented).toBe(true);
     expect(s2.defaultPrevented).toBe(true);
     expect(s3.defaultPrevented).toBe(true);
+    expect(s4.defaultPrevented).toBe(true);
     expect(onAction).toHaveBeenCalledTimes(1);
     expect(onAction).toHaveBeenNthCalledWith(1, 'nextTab');
 
-    // Burst 30ms later is absorbed by the 100ms cooldown
-    vi.advanceTimersByTime(30);
+    // Burst 50ms later is absorbed by the 110ms cooldown
+    vi.advanceTimersByTime(50);
     const burst = new WheelEvent('wheel', { deltaY: 100, buttons: 2, cancelable: true });
     window.dispatchEvent(burst);
     expect(burst.defaultPrevented).toBe(true);
     expect(onAction).toHaveBeenCalledTimes(1);
 
-    // After cooldown expires, next scroll switches again
-    vi.advanceTimersByTime(120);
+    // After cooldown expires (120ms >= 110ms), next scroll switches again
+    vi.advanceTimersByTime(70);
     window.dispatchEvent(new WheelEvent('wheel', { deltaY: 100, buttons: 2, cancelable: true }));
     expect(onAction).toHaveBeenCalledTimes(2);
     expect(onAction).toHaveBeenNthCalledWith(2, 'nextTab');
@@ -537,7 +540,7 @@ describe('attachGestureController', () => {
     cleanup = controller.teardown;
 
     window.dispatchEvent(new WheelEvent('wheel', { deltaY: -100, buttons: 2, cancelable: true }));
-    vi.advanceTimersByTime(120);
+    vi.advanceTimersByTime(200);
     window.dispatchEvent(new WheelEvent('wheel', { deltaY: 100, buttons: 2, cancelable: true }));
 
     expect(onAction).toHaveBeenNthCalledWith(1, 'nextTab');
@@ -1408,5 +1411,65 @@ describe('attachGestureController', () => {
     expect(document.documentElement.querySelectorAll('[data-trailcast-overlay="true"]')).toHaveLength(
       0,
     );
+  });
+
+  it('routes wheel tab switches through onWheelAction when provided', () => {
+    const onAction = vi.fn();
+    const onWheelAction = vi.fn();
+    const controller = attachGestureController({
+      initialSettings: { ...DEFAULT_SETTINGS, wheelGestures: true },
+      onAction,
+      onWheelAction,
+    });
+    cleanup = controller.teardown;
+
+    window.dispatchEvent(new WheelEvent('wheel', { deltaY: 100, buttons: 2, cancelable: true }));
+
+    expect(onWheelAction).toHaveBeenCalledWith('nextTab');
+    expect(onAction).not.toHaveBeenCalled();
+  });
+
+  it('applies wheelSpeed presets (fast vs slow) for delta threshold and cooldown', () => {
+    vi.useFakeTimers();
+    const onAction = vi.fn();
+    const controller = attachGestureController({
+      initialSettings: { ...DEFAULT_SETTINGS, wheelGestures: true, wheelSpeed: 'fast' },
+      onAction,
+    });
+    cleanup = controller.teardown;
+
+    // Fast preset: 80px threshold, 60ms cooldown
+    window.dispatchEvent(new WheelEvent('wheel', { deltaY: 80, buttons: 2, cancelable: true }));
+    expect(onAction).toHaveBeenCalledTimes(1);
+    expect(onAction).toHaveBeenNthCalledWith(1, 'nextTab');
+
+    vi.advanceTimersByTime(50);
+    window.dispatchEvent(new WheelEvent('wheel', { deltaY: 80, buttons: 2, cancelable: true }));
+    expect(onAction).toHaveBeenCalledTimes(1);
+
+    vi.advanceTimersByTime(15);
+    window.dispatchEvent(new WheelEvent('wheel', { deltaY: 80, buttons: 2, cancelable: true }));
+    expect(onAction).toHaveBeenCalledTimes(2);
+    expect(onAction).toHaveBeenNthCalledWith(2, 'nextTab');
+
+    // Slow preset: 150px threshold, 200ms cooldown
+    vi.advanceTimersByTime(250);
+    controller.updateSettings({ ...DEFAULT_SETTINGS, wheelGestures: true, wheelSpeed: 'slow' });
+
+    window.dispatchEvent(new WheelEvent('wheel', { deltaY: 100, buttons: 2, cancelable: true }));
+    expect(onAction).toHaveBeenCalledTimes(2);
+
+    window.dispatchEvent(new WheelEvent('wheel', { deltaY: 50, buttons: 2, cancelable: true }));
+    expect(onAction).toHaveBeenCalledTimes(3);
+    expect(onAction).toHaveBeenNthCalledWith(3, 'nextTab');
+
+    vi.advanceTimersByTime(150);
+    window.dispatchEvent(new WheelEvent('wheel', { deltaY: 150, buttons: 2, cancelable: true }));
+    expect(onAction).toHaveBeenCalledTimes(3);
+
+    vi.advanceTimersByTime(60);
+    window.dispatchEvent(new WheelEvent('wheel', { deltaY: 150, buttons: 2, cancelable: true }));
+    expect(onAction).toHaveBeenCalledTimes(4);
+    expect(onAction).toHaveBeenNthCalledWith(4, 'nextTab');
   });
 });

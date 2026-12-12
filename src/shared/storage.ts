@@ -7,7 +7,9 @@ import {
   type HudPosition,
   type TrailcastSettings,
   type TriggerButton,
+  type WheelSpeed,
 } from './defaults';
+import { t } from './i18n';
 
 const STORAGE_KEY = 'trailcastSettings';
 const VALID_SEQUENCE_RE = /^[UDLR]{1,8}$/;
@@ -15,6 +17,7 @@ const HEX_COLOR_RE = /^#[0-9a-fA-F]{6}$/;
 const VALID_HUD_POSITIONS = new Set<HudPosition>(['center', 'top', 'bottom', 'cursor']);
 const VALID_BYPASS_MODIFIERS = new Set<BypassModifier>(['shift', 'alt', 'ctrl', 'none']);
 const VALID_TRIGGER_BUTTONS = new Set<TriggerButton>(['right', 'middle']);
+const VALID_WHEEL_SPEEDS = new Set<WheelSpeed>(['fast', 'normal', 'slow']);
 
 function clamp(value: unknown, min: number, max: number, fallback: number): number {
   if (typeof value !== 'number' || !Number.isFinite(value)) {
@@ -133,6 +136,11 @@ export function sanitizeSettings(raw: unknown): TrailcastSettings {
       typeof record.invertWheelDirection === 'boolean'
         ? record.invertWheelDirection
         : DEFAULT_SETTINGS.invertWheelDirection,
+    wheelSpeed:
+      typeof record.wheelSpeed === 'string' &&
+      VALID_WHEEL_SPEEDS.has(record.wheelSpeed as WheelSpeed)
+        ? (record.wheelSpeed as WheelSpeed)
+        : DEFAULT_SETTINGS.wheelSpeed,
     bypassModifier:
       typeof record.bypassModifier === 'string' &&
       VALID_BYPASS_MODIFIERS.has(record.bypassModifier as BypassModifier)
@@ -157,11 +165,11 @@ export function parseImportedSettings(
   try {
     parsed = JSON.parse(json);
   } catch {
-    return { ok: false, error: 'Invalid JSON syntax.' };
+    return { ok: false, error: t('errorInvalidJson') };
   }
 
   if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
-    return { ok: false, error: 'Settings file must contain a JSON object.' };
+    return { ok: false, error: t('errorJsonMustBeObject') };
   }
 
   return { ok: true, settings: sanitizeSettings(parsed) };

@@ -1,3 +1,5 @@
+import { t, type MessageKey } from './i18n';
+
 export type GestureDirection = 'U' | 'D' | 'L' | 'R';
 
 export type ActionCategory = 'navigation' | 'tabs' | 'scroll' | 'links' | 'windows';
@@ -90,12 +92,18 @@ export function getActionDefinition(id: ActionId): ActionDefinition {
   return def;
 }
 
+export function getActionLabel(id: ActionId): string {
+  getActionDefinition(id);
+  return t(`action_${id}` as MessageKey);
+}
+
 export function formatActionHudLabel(actionId: ActionId, linkHost?: string): string {
   const def = getActionDefinition(actionId);
+  const label = getActionLabel(actionId);
   if (def.linkOnly && linkHost) {
-    return `${def.label} · ${linkHost}`;
+    return `${label} · ${linkHost}`;
   }
-  return def.label;
+  return label;
 }
 
 const DIRECTION_ARROWS: Record<GestureDirection, string> = {

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { DEFAULT_SETTINGS, type TrailcastSettings } from '../shared/defaults';
+import { t } from '../shared/i18n';
 import { loadSettings, saveSettings, subscribeSettings } from '../shared/storage';
 
 const SAVED_BADGE_DURATION_MS = 1800;
@@ -40,7 +41,7 @@ export function useSettings() {
       })
       .catch(() => {
         if (!active) return;
-        setError('Could not load saved settings.');
+        setError(t('errorLoadSettings'));
       })
       .finally(() => {
         if (active) setIsLoading(false);
@@ -84,7 +85,7 @@ export function useSettings() {
         setSettings(persisted);
         flashSaved();
       } catch {
-        setError('Failed to save settings.');
+        setError(t('errorSaveSettings'));
       }
     },
     [flashSaved],
@@ -99,7 +100,7 @@ export function useSettings() {
       await saveSettings(defaults);
       flashSaved();
     } catch {
-      setError('Failed to reset settings.');
+      setError(t('errorResetSettings'));
     }
   }, [flashSaved]);
 

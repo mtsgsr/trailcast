@@ -41,6 +41,37 @@ describe('isTrailcastMessage', () => {
     expect(isTrailcastMessage({ type: 'EXECUTE_ACTION', actionId: 'hackBrowser' })).toBe(false);
   });
 
+  it('accepts optional source values and rejects invalid source values', () => {
+    expect(
+      isTrailcastMessage({
+        type: 'EXECUTE_ACTION',
+        actionId: 'nextTab',
+        source: 'wheel',
+      }),
+    ).toBe(true);
+    expect(
+      isTrailcastMessage({
+        type: 'EXECUTE_ACTION',
+        actionId: 'historyBack',
+        source: 'rocker',
+      }),
+    ).toBe(true);
+    expect(
+      isTrailcastMessage({
+        type: 'EXECUTE_ACTION',
+        actionId: 'nextTab',
+        source: 'touch',
+      }),
+    ).toBe(false);
+    expect(
+      isTrailcastMessage({
+        type: 'EXECUTE_ACTION',
+        actionId: 'nextTab',
+        source: 42,
+      }),
+    ).toBe(false);
+  });
+
   it('rejects non-string or unsafe linkUrl protocols like javascript:', () => {
     expect(
       isTrailcastMessage({

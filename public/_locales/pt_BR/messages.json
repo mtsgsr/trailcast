@@ -1,0 +1,560 @@
+{
+  "extDescription": {
+    "message": "Gestos de mouse rápidos e personalizáveis para o seu navegador."
+  },
+  "commandToggleSitePause": {
+    "message": "Pausar ou retomar o Trailcast no site atual"
+  },
+  "action_historyBack": {
+    "message": "Voltar"
+  },
+  "action_historyForward": {
+    "message": "Avançar"
+  },
+  "action_reloadTab": {
+    "message": "Recarregar página"
+  },
+  "action_hardReload": {
+    "message": "Recarregar sem cache"
+  },
+  "action_scrollTop": {
+    "message": "Rolar para o topo"
+  },
+  "action_scrollBottom": {
+    "message": "Rolar para o fim"
+  },
+  "action_newTab": {
+    "message": "Nova aba"
+  },
+  "action_closeTab": {
+    "message": "Fechar aba"
+  },
+  "action_reopenClosedTab": {
+    "message": "Reabrir aba fechada"
+  },
+  "action_duplicateTab": {
+    "message": "Duplicar aba"
+  },
+  "action_previousTab": {
+    "message": "Aba anterior"
+  },
+  "action_nextTab": {
+    "message": "Próxima aba"
+  },
+  "action_pinTab": {
+    "message": "Fixar / desafixar aba"
+  },
+  "action_muteTab": {
+    "message": "Silenciar / reativar aba"
+  },
+  "action_closeOtherTabs": {
+    "message": "Fechar outras abas"
+  },
+  "action_closeTabsToRight": {
+    "message": "Fechar abas à direita"
+  },
+  "action_openLinkInBackground": {
+    "message": "Abrir link em segundo plano"
+  },
+  "action_openLinkInForeground": {
+    "message": "Abrir link em nova aba"
+  },
+  "action_newWindow": {
+    "message": "Nova janela"
+  },
+  "action_newPrivateWindow": {
+    "message": "Nova janela privativa"
+  },
+  "action_zoomIn": {
+    "message": "Aumentar zoom"
+  },
+  "action_zoomOut": {
+    "message": "Diminuir zoom"
+  },
+  "action_zoomReset": {
+    "message": "Redefinir zoom"
+  },
+  "action_closeWindow": {
+    "message": "Fechar janela"
+  },
+  "action_toggleFullscreen": {
+    "message": "Alternar tela cheia"
+  },
+  "category_all": {
+    "message": "Tudo"
+  },
+  "category_navigation": {
+    "message": "Navegação"
+  },
+  "category_tabs": {
+    "message": "Abas"
+  },
+  "category_scroll": {
+    "message": "Rolagem"
+  },
+  "category_links": {
+    "message": "Links"
+  },
+  "category_windows": {
+    "message": "Janelas"
+  },
+  "badgeLinkOverride": {
+    "message": "sobre link"
+  },
+  "hudUnassignedCancel": {
+    "message": "Sem ação · solte para cancelar"
+  },
+  "badgeTitleActive": {
+    "message": "Trailcast"
+  },
+  "badgeTitlePausedGlobal": {
+    "message": "Trailcast (Pausado globalmente)"
+  },
+  "badgeTitlePausedSite": {
+    "message": "Trailcast (Pausado neste site)"
+  },
+  "noticeBadgePaused": {
+    "message": "Pausado"
+  },
+  "noticeBadgeActive": {
+    "message": "Ativo"
+  },
+  "noticePausedOnSite": {
+    "message": "Pausado em $1"
+  },
+  "noticeResumedOnSite": {
+    "message": "Retomado em $1"
+  },
+  "triggerRight": {
+    "message": "Botão direito"
+  },
+  "triggerMiddle": {
+    "message": "Botão do meio"
+  },
+  "bypassShift": {
+    "message": "Shift"
+  },
+  "bypassAlt": {
+    "message": "Alt"
+  },
+  "bypassCtrl": {
+    "message": "Ctrl"
+  },
+  "bypassOff": {
+    "message": "Desativado"
+  },
+  "statusPaused": {
+    "message": "Pausado"
+  },
+  "statusRestricted": {
+    "message": "Restrito"
+  },
+  "statusSitePaused": {
+    "message": "Site pausado"
+  },
+  "statusActive": {
+    "message": "Ativo"
+  },
+  "popupGesturesTitle": {
+    "message": "Gestos de mouse"
+  },
+  "popupDragHint": {
+    "message": "$1: arraste em qualquer página"
+  },
+  "popupToggleAria": {
+    "message": "Alternar gestos de mouse"
+  },
+  "popupRestrictedNotice": {
+    "message": "Páginas internas do navegador (como configurações e lojas de extensões) bloqueiam o uso de gestos por extensões."
+  },
+  "popupCurrentSite": {
+    "message": "Site atual"
+  },
+  "popupPauseHere": {
+    "message": "Pausar aqui"
+  },
+  "popupResumeHere": {
+    "message": "Retomar aqui"
+  },
+  "popupNoGestures": {
+    "message": "Nenhum gesto configurado. Abra as Configurações para atribuir ações."
+  },
+  "popupShowAll": {
+    "message": "Mostrar todos ($1)"
+  },
+  "popupShowFewer": {
+    "message": "Mostrar menos"
+  },
+  "popupOpenSettings": {
+    "message": "Abrir configurações"
+  },
+  "popupBypassTipBefore": {
+    "message": "Segure"
+  },
+  "popupBypassTipAfter": {
+    "message": "para ignorar gestos uma vez."
+  },
+  "optionsTitle": {
+    "message": "Configurações do Trailcast"
+  },
+  "optionsSubtitle": {
+    "message": "Gestos de mouse rápidos e personalizáveis em qualquer página"
+  },
+  "optionsNavAria": {
+    "message": "Seções das configurações"
+  },
+  "navGestures": {
+    "message": "Gestos"
+  },
+  "navAppearance": {
+    "message": "Aparência"
+  },
+  "navBehavior": {
+    "message": "Comportamento"
+  },
+  "navExcluded": {
+    "message": "Sites ignorados"
+  },
+  "navBackup": {
+    "message": "Backup e redefinição"
+  },
+  "statusSaved": {
+    "message": "Salvo"
+  },
+  "statusEnabled": {
+    "message": "Ativado"
+  },
+  "loadingSettingsAria": {
+    "message": "Carregando configurações"
+  },
+  "welcomeHeading": {
+    "message": "Bem-vindo ao Trailcast — Início rápido"
+  },
+  "welcomePrompt": {
+    "message": "Segure $1 e arraste em qualquer página para executar uma ação. Teste na área abaixo:"
+  },
+  "welcomeDismissAria": {
+    "message": "Fechar início rápido"
+  },
+  "welcomeDismiss": {
+    "message": "Dispensar"
+  },
+  "gesturesHeading": {
+    "message": "Atalhos de gestos"
+  },
+  "gesturesSubtitle": {
+    "message": "Segure $1 e arraste para executar ações. Ações sobre links substituem os gestos padrão quando iniciadas em um link."
+  },
+  "gesturesFilterAria": {
+    "message": "Filtrar ações"
+  },
+  "gesturesFilterPlaceholder": {
+    "message": "Filtrar ações..."
+  },
+  "gesturesCategoriesAria": {
+    "message": "Categorias de ações"
+  },
+  "gesturesNoMatch": {
+    "message": "Nenhuma ação corresponde a \"$1\"."
+  },
+  "gesturesUnassigned": {
+    "message": "Sem gesto"
+  },
+  "gesturesEdit": {
+    "message": "Editar"
+  },
+  "gesturesRecord": {
+    "message": "Gravar"
+  },
+  "gesturesClearAria": {
+    "message": "Limpar gesto de $1"
+  },
+  "recordModalTitle": {
+    "message": "Gravar gesto — $1"
+  },
+  "recordModalSubtitle": {
+    "message": "Desenhe na área abaixo ou escolha as direções pelos botões de seta."
+  },
+  "padDrawAria": {
+    "message": "Área para desenhar gesto"
+  },
+  "padSandboxAria": {
+    "message": "Área de teste de gestos"
+  },
+  "padEmptyPrompt": {
+    "message": "Desenhe ou clique nas direções abaixo"
+  },
+  "padDragHint": {
+    "message": "Arraste com o botão esquerdo, do meio ou direito"
+  },
+  "padDirectionsAria": {
+    "message": "Botões de direção"
+  },
+  "padDirUpAria": {
+    "message": "Adicionar para cima"
+  },
+  "padDirDownAria": {
+    "message": "Adicionar para baixo"
+  },
+  "padDirLeftAria": {
+    "message": "Adicionar para esquerda"
+  },
+  "padDirRightAria": {
+    "message": "Adicionar para direita"
+  },
+  "padBackspaceAria": {
+    "message": "Remover última direção"
+  },
+  "padClear": {
+    "message": "Limpar"
+  },
+  "padConflictBefore": {
+    "message": "Já atribuído a"
+  },
+  "padConflictAfter": {
+    "message": "Salvar substituirá esse gesto."
+  },
+  "padCancel": {
+    "message": "Cancelar"
+  },
+  "padSave": {
+    "message": "Salvar gesto"
+  },
+  "appearanceHeading": {
+    "message": "Aparência"
+  },
+  "appearanceSubtitle": {
+    "message": "Personalize o visual do traço e do indicador (HUD). Veja as mudanças ao vivo na área de teste."
+  },
+  "behaviorHeading": {
+    "message": "Comportamento"
+  },
+  "behaviorSubtitle": {
+    "message": "Escolha o botão de ativação, ajuste a sensibilidade e configure gestos combinados, roda do mouse e tecla de ignorar."
+  },
+  "behaviorTestPadDescription": {
+    "message": "Teste o botão de ativação e a sensibilidade abaixo sem sair das configurações."
+  },
+  "showTrailLabel": {
+    "message": "Mostrar traço do gesto"
+  },
+  "showHudLabel": {
+    "message": "Mostrar indicador de ação (HUD)"
+  },
+  "hudPositionLabel": {
+    "message": "Posição do indicador"
+  },
+  "hudPosCenter": {
+    "message": "Centro"
+  },
+  "hudPosTop": {
+    "message": "Topo"
+  },
+  "hudPosBottom": {
+    "message": "Inferior"
+  },
+  "hudPosCursor": {
+    "message": "Perto do cursor"
+  },
+  "trailColorLabel": {
+    "message": "Cor do traço"
+  },
+  "trailColorSwatchAria": {
+    "message": "Usar cor $1 para o traço"
+  },
+  "trailColorCustom": {
+    "message": "Personalizada"
+  },
+  "trailColorCustomAria": {
+    "message": "Cor personalizada do traço"
+  },
+  "colorCrimson": {
+    "message": "Carmesim"
+  },
+  "colorSky": {
+    "message": "Azul-céu"
+  },
+  "colorEmerald": {
+    "message": "Esmeralda"
+  },
+  "colorAmber": {
+    "message": "Âmbar"
+  },
+  "colorSlate": {
+    "message": "Ardósia"
+  },
+  "trailWidthLabel": {
+    "message": "Espessura do traço"
+  },
+  "trailOpacityLabel": {
+    "message": "Opacidade do traço"
+  },
+  "segmentDistanceLabel": {
+    "message": "Distância por segmento"
+  },
+  "activationDeadzoneLabel": {
+    "message": "Zona morta inicial"
+  },
+  "triggerButtonLabel": {
+    "message": "Botão de ativação"
+  },
+  "triggerButtonHint": {
+    "message": "Escolha qual botão do mouse inicia os gestos de traço."
+  },
+  "rockerGesturesLabel": {
+    "message": "Gestos combinados (rocker)"
+  },
+  "rockerGesturesHint": {
+    "message": "Segure direito + clique esquerdo para Voltar; segure esquerdo + clique direito para Avançar."
+  },
+  "wheelGesturesLabel": {
+    "message": "Gestos com a roda"
+  },
+  "wheelGesturesHint": {
+    "message": "Segure o botão direito e gire a roda para alternar entre abas."
+  },
+  "invertWheelLabel": {
+    "message": "Inverter direção da roda"
+  },
+  "invertWheelHint": {
+    "message": "Rolar para cima vai para a próxima aba e para baixo vai para a anterior."
+  },
+  "wheelSpeedLabel": {
+    "message": "Velocidade da roda"
+  },
+  "wheelSpeedHint": {
+    "message": "Ajuste o quanto é preciso girar a roda para trocar de aba."
+  },
+  "wheelSpeedFast": {
+    "message": "Rápida"
+  },
+  "wheelSpeedNormal": {
+    "message": "Normal"
+  },
+  "wheelSpeedSlow": {
+    "message": "Lenta"
+  },
+  "doubleRightClickLabel": {
+    "message": "Duplo clique direito para menu de contexto (macOS / Linux)"
+  },
+  "doubleRightClickHint": {
+    "message": "Suprime o primeiro menu de contexto e abre o menu com um segundo clique rápido."
+  },
+  "bypassModifierLabel": {
+    "message": "Tecla de ignorar"
+  },
+  "bypassModifierHint": {
+    "message": "Segure esta tecla ao usar o $1 para ignorar gestos temporariamente em qualquer site."
+  },
+  "liveTestPadHeading": {
+    "message": "Área de teste ao vivo"
+  },
+  "liveTestPadDescription": {
+    "message": "Desenhe qualquer gesto configurado abaixo (por exemplo, ↓ → para Fechar aba ou → ↑ para Nova aba) para testar a cor e a espessura do traço."
+  },
+  "excludedHeading": {
+    "message": "Sites ignorados"
+  },
+  "excludedIntro": {
+    "message": "Desative os gestos em aplicativos web que usam arraste nativo. Subdomínios e quadros incorporados são incluídos automaticamente."
+  },
+  "excludedShortcutAssignedBefore": {
+    "message": "Pressione"
+  },
+  "excludedShortcutAssignedAfter": {
+    "message": "em qualquer página para pausar ou retomar o Trailcast."
+  },
+  "excludedShortcutUnassigned": {
+    "message": "Nenhum atalho de pausa está configurado no navegador."
+  },
+  "excludedChangeShortcut": {
+    "message": "Alterar atalho"
+  },
+  "excludedSetShortcut": {
+    "message": "Definir atalho"
+  },
+  "excludedBypassTipBefore": {
+    "message": "Ou segure"
+  },
+  "excludedBypassTipAfter": {
+    "message": "para ignorar gestos uma vez sem excluir o site."
+  },
+  "excludedInputAria": {
+    "message": "Ignorar domínio"
+  },
+  "excludedAddSite": {
+    "message": "Adicionar site"
+  },
+  "excludedInvalidDomain": {
+    "message": "Digite um domínio válido, como figma.com ou maps.google.com."
+  },
+  "excludedDuplicateDomain": {
+    "message": "$1 já está na lista de ignorados."
+  },
+  "excludedEmptyHeading": {
+    "message": "Nenhum site ignorado"
+  },
+  "excludedEmptyHint": {
+    "message": "Adicione um domínio acima (por exemplo, figma.com) para manter o arraste nativo intacto."
+  },
+  "excludedRemove": {
+    "message": "Remover"
+  },
+  "excludedRemoveAria": {
+    "message": "Remover $1"
+  },
+  "backupHeading": {
+    "message": "Backup e redefinição"
+  },
+  "backupSubtitle": {
+    "message": "Exporte seus atalhos e aparência em JSON, importe uma configuração salva ou restaure os padrões."
+  },
+  "backupExportJson": {
+    "message": "Exportar JSON"
+  },
+  "backupImportJson": {
+    "message": "Importar JSON"
+  },
+  "backupImportAria": {
+    "message": "Importar arquivo JSON de configurações"
+  },
+  "backupExported": {
+    "message": "Arquivo trailcast-settings.json exportado."
+  },
+  "backupImported": {
+    "message": "Configurações importadas e sincronizadas."
+  },
+  "backupRestored": {
+    "message": "Configurações padrão restauradas."
+  },
+  "backupResetHeading": {
+    "message": "Restaurar padrões"
+  },
+  "backupResetDescription": {
+    "message": "Restaura todos os gestos padrão, a aparência do traço e a sensibilidade."
+  },
+  "backupResetButton": {
+    "message": "Redefinir tudo"
+  },
+  "backupConfirmReset": {
+    "message": "Confirmar redefinição"
+  },
+  "backupCancel": {
+    "message": "Cancelar"
+  },
+  "errorInvalidJson": {
+    "message": "Sintaxe JSON inválida."
+  },
+  "errorJsonMustBeObject": {
+    "message": "O arquivo de configurações deve conter um objeto JSON."
+  },
+  "errorLoadSettings": {
+    "message": "Não foi possível carregar as configurações salvas."
+  },
+  "errorSaveSettings": {
+    "message": "Falha ao salvar as configurações."
+  },
+  "errorResetSettings": {
+    "message": "Falha ao redefinir as configurações."
+  }
+}

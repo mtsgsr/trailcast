@@ -7,6 +7,7 @@ import {
   type BypassModifier,
   type TriggerButton,
 } from '../../shared/defaults';
+import { t } from '../../shared/i18n';
 
 interface BlocklistManagerProps {
   domains: readonly string[];
@@ -33,12 +34,12 @@ export function BlocklistManager({
     const normalized = normalizeDomainInput(input);
 
     if (!normalized) {
-      setError('Enter a valid domain such as figma.com or maps.google.com.');
+      setError(t('excludedInvalidDomain'));
       return;
     }
 
     if (domains.includes(normalized)) {
-      setError(`${normalized} is already excluded.`);
+      setError(t('excludedDuplicateDomain', normalized));
       return;
     }
 
@@ -55,18 +56,17 @@ export function BlocklistManager({
     <section className="space-y-4">
       <div>
         <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-100">
-          Excluded Sites
+          {t('excludedHeading')}
         </h2>
         <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
-          Disable gestures on web apps that use native drag behavior. Subdomains and embedded
-          frames are automatically included.{' '}
+          {t('excludedIntro')}{' '}
           {pauseShortcut ? (
             <>
-              Press <strong>{pauseShortcut}</strong> on any page to pause or resume Trailcast
-              there.
+              {t('excludedShortcutAssignedBefore')} <strong>{pauseShortcut}</strong>{' '}
+              {t('excludedShortcutAssignedAfter')}
             </>
           ) : (
-            <>No pause shortcut is currently assigned in your browser.</>
+            <>{t('excludedShortcutUnassigned')}</>
           )}
           {onOpenShortcuts && (
             <>
@@ -76,7 +76,7 @@ export function BlocklistManager({
                 onClick={onOpenShortcuts}
                 className="font-medium text-rose-600 underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-rose-600 dark:text-rose-400"
               >
-                {pauseShortcut ? 'Change shortcut' : 'Set shortcut'}
+                {pauseShortcut ? t('excludedChangeShortcut') : t('excludedSetShortcut')}
               </button>
               .
             </>
@@ -84,12 +84,12 @@ export function BlocklistManager({
           {bypassModifier !== 'none' && (
             <>
               {' '}
-              Or hold{' '}
+              {t('excludedBypassTipBefore')}{' '}
               <strong>
                 {formatBypassModifierLabel(bypassModifier)} +{' '}
                 {formatTriggerButtonLabel(triggerButton).toLowerCase()}
               </strong>{' '}
-              to bypass gestures once without excluding the site.
+              {t('excludedBypassTipAfter')}
             </>
           )}
         </p>
@@ -98,7 +98,7 @@ export function BlocklistManager({
       <form onSubmit={handleSubmit} className="flex flex-col gap-2 sm:flex-row">
         <div className="flex-1">
           <label htmlFor="exclude-domain-input" className="sr-only">
-            Exclude domain
+            {t('excludedInputAria')}
           </label>
           <input
             id="exclude-domain-input"
@@ -117,7 +117,7 @@ export function BlocklistManager({
           className="inline-flex items-center justify-center gap-1.5 rounded-md bg-rose-600 px-3.5 py-2 text-sm font-medium text-white transition hover:bg-rose-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-600"
         >
           <Plus className="h-4 w-4" aria-hidden="true" />
-          Add Site
+          {t('excludedAddSite')}
         </button>
       </form>
 
@@ -134,11 +134,10 @@ export function BlocklistManager({
         >
           <Globe className="mx-auto h-7 w-7 text-zinc-400" aria-hidden="true" />
           <h3 className="mt-2 text-sm font-medium text-zinc-900 dark:text-zinc-100">
-            No excluded sites
+            {t('excludedEmptyHeading')}
           </h3>
           <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
-            Add a domain above (for example, figma.com) whenever you want native right-click
-            drag behavior untouched.
+            {t('excludedEmptyHint')}
           </p>
         </div>
       ) : (
@@ -153,12 +152,12 @@ export function BlocklistManager({
               </span>
               <button
                 type="button"
-                aria-label={`Remove ${domain}`}
+                aria-label={t('excludedRemoveAria', domain)}
                 onClick={() => handleRemove(domain)}
                 className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-zinc-500 transition hover:bg-zinc-100 hover:text-rose-600 focus-visible:outline-2 focus-visible:outline-rose-600 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-rose-400"
               >
                 <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                Remove
+                {t('excludedRemove')}
               </button>
             </li>
           ))}

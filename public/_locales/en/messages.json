@@ -1,0 +1,560 @@
+{
+  "extDescription": {
+    "message": "Fast, customizable mouse gestures for your browser."
+  },
+  "commandToggleSitePause": {
+    "message": "Pause or resume Trailcast on the current site"
+  },
+  "action_historyBack": {
+    "message": "Back"
+  },
+  "action_historyForward": {
+    "message": "Forward"
+  },
+  "action_reloadTab": {
+    "message": "Reload Page"
+  },
+  "action_hardReload": {
+    "message": "Hard Reload (Bypass Cache)"
+  },
+  "action_scrollTop": {
+    "message": "Scroll to Top"
+  },
+  "action_scrollBottom": {
+    "message": "Scroll to Bottom"
+  },
+  "action_newTab": {
+    "message": "New Tab"
+  },
+  "action_closeTab": {
+    "message": "Close Tab"
+  },
+  "action_reopenClosedTab": {
+    "message": "Reopen Closed Tab"
+  },
+  "action_duplicateTab": {
+    "message": "Duplicate Tab"
+  },
+  "action_previousTab": {
+    "message": "Previous Tab"
+  },
+  "action_nextTab": {
+    "message": "Next Tab"
+  },
+  "action_pinTab": {
+    "message": "Pin / Unpin Tab"
+  },
+  "action_muteTab": {
+    "message": "Mute / Unmute Tab"
+  },
+  "action_closeOtherTabs": {
+    "message": "Close Other Tabs"
+  },
+  "action_closeTabsToRight": {
+    "message": "Close Tabs to Right"
+  },
+  "action_openLinkInBackground": {
+    "message": "Open Link in Background Tab"
+  },
+  "action_openLinkInForeground": {
+    "message": "Open Link in Foreground Tab"
+  },
+  "action_newWindow": {
+    "message": "New Window"
+  },
+  "action_newPrivateWindow": {
+    "message": "New Private Window"
+  },
+  "action_zoomIn": {
+    "message": "Zoom In"
+  },
+  "action_zoomOut": {
+    "message": "Zoom Out"
+  },
+  "action_zoomReset": {
+    "message": "Reset Zoom"
+  },
+  "action_closeWindow": {
+    "message": "Close Window"
+  },
+  "action_toggleFullscreen": {
+    "message": "Toggle Fullscreen"
+  },
+  "category_all": {
+    "message": "All"
+  },
+  "category_navigation": {
+    "message": "Navigation"
+  },
+  "category_tabs": {
+    "message": "Tabs"
+  },
+  "category_scroll": {
+    "message": "Scroll"
+  },
+  "category_links": {
+    "message": "Links"
+  },
+  "category_windows": {
+    "message": "Windows"
+  },
+  "badgeLinkOverride": {
+    "message": "link override"
+  },
+  "hudUnassignedCancel": {
+    "message": "Unassigned · release to cancel"
+  },
+  "badgeTitleActive": {
+    "message": "Trailcast"
+  },
+  "badgeTitlePausedGlobal": {
+    "message": "Trailcast (Paused globally)"
+  },
+  "badgeTitlePausedSite": {
+    "message": "Trailcast (Paused on this site)"
+  },
+  "noticeBadgePaused": {
+    "message": "Paused"
+  },
+  "noticeBadgeActive": {
+    "message": "Active"
+  },
+  "noticePausedOnSite": {
+    "message": "Paused on $1"
+  },
+  "noticeResumedOnSite": {
+    "message": "Resumed on $1"
+  },
+  "triggerRight": {
+    "message": "Right-click"
+  },
+  "triggerMiddle": {
+    "message": "Middle-click"
+  },
+  "bypassShift": {
+    "message": "Shift"
+  },
+  "bypassAlt": {
+    "message": "Alt"
+  },
+  "bypassCtrl": {
+    "message": "Ctrl"
+  },
+  "bypassOff": {
+    "message": "Off"
+  },
+  "statusPaused": {
+    "message": "Paused"
+  },
+  "statusRestricted": {
+    "message": "Restricted"
+  },
+  "statusSitePaused": {
+    "message": "Site Paused"
+  },
+  "statusActive": {
+    "message": "Active"
+  },
+  "popupGesturesTitle": {
+    "message": "Mouse Gestures"
+  },
+  "popupDragHint": {
+    "message": "$1 drag anywhere on pages"
+  },
+  "popupToggleAria": {
+    "message": "Toggle mouse gestures"
+  },
+  "popupRestrictedNotice": {
+    "message": "Browser system pages (such as settings, internal pages, and extension stores) block all extensions from running gestures."
+  },
+  "popupCurrentSite": {
+    "message": "Current site"
+  },
+  "popupPauseHere": {
+    "message": "Pause here"
+  },
+  "popupResumeHere": {
+    "message": "Resume here"
+  },
+  "popupNoGestures": {
+    "message": "No gestures assigned yet. Open Settings to bind actions."
+  },
+  "popupShowAll": {
+    "message": "Show all ($1)"
+  },
+  "popupShowFewer": {
+    "message": "Show fewer"
+  },
+  "popupOpenSettings": {
+    "message": "Open Settings"
+  },
+  "popupBypassTipBefore": {
+    "message": "Hold"
+  },
+  "popupBypassTipAfter": {
+    "message": "to bypass gestures once."
+  },
+  "optionsTitle": {
+    "message": "Trailcast Settings"
+  },
+  "optionsSubtitle": {
+    "message": "Fast, customizable mouse gestures for every webpage"
+  },
+  "optionsNavAria": {
+    "message": "Settings sections"
+  },
+  "navGestures": {
+    "message": "Gestures"
+  },
+  "navAppearance": {
+    "message": "Appearance"
+  },
+  "navBehavior": {
+    "message": "Behavior"
+  },
+  "navExcluded": {
+    "message": "Excluded Sites"
+  },
+  "navBackup": {
+    "message": "Backup & Reset"
+  },
+  "statusSaved": {
+    "message": "Saved"
+  },
+  "statusEnabled": {
+    "message": "Enabled"
+  },
+  "loadingSettingsAria": {
+    "message": "Loading settings"
+  },
+  "welcomeHeading": {
+    "message": "Welcome to Trailcast — Quick Start"
+  },
+  "welcomePrompt": {
+    "message": "Hold $1 and drag on any webpage to trigger an action. Try it on the pad below:"
+  },
+  "welcomeDismissAria": {
+    "message": "Dismiss quick start"
+  },
+  "welcomeDismiss": {
+    "message": "Dismiss"
+  },
+  "gesturesHeading": {
+    "message": "Gesture Bindings"
+  },
+  "gesturesSubtitle": {
+    "message": "Hold $1 and drag to trigger actions. Link actions override standard bindings when starting over a link."
+  },
+  "gesturesFilterAria": {
+    "message": "Filter actions"
+  },
+  "gesturesFilterPlaceholder": {
+    "message": "Filter actions..."
+  },
+  "gesturesCategoriesAria": {
+    "message": "Action categories"
+  },
+  "gesturesNoMatch": {
+    "message": "No actions match \"$1\"."
+  },
+  "gesturesUnassigned": {
+    "message": "Unassigned"
+  },
+  "gesturesEdit": {
+    "message": "Edit"
+  },
+  "gesturesRecord": {
+    "message": "Record"
+  },
+  "gesturesClearAria": {
+    "message": "Clear $1 gesture"
+  },
+  "recordModalTitle": {
+    "message": "Record Gesture — $1"
+  },
+  "recordModalSubtitle": {
+    "message": "Draw on the pad below or enter directions with the arrow buttons."
+  },
+  "padDrawAria": {
+    "message": "Draw gesture pad"
+  },
+  "padSandboxAria": {
+    "message": "Test mouse gesture sandbox pad"
+  },
+  "padEmptyPrompt": {
+    "message": "Draw or click directions below"
+  },
+  "padDragHint": {
+    "message": "Drag with left, middle, or right button"
+  },
+  "padDirectionsAria": {
+    "message": "Direction buttons"
+  },
+  "padDirUpAria": {
+    "message": "Add up"
+  },
+  "padDirDownAria": {
+    "message": "Add down"
+  },
+  "padDirLeftAria": {
+    "message": "Add left"
+  },
+  "padDirRightAria": {
+    "message": "Add right"
+  },
+  "padBackspaceAria": {
+    "message": "Remove last direction"
+  },
+  "padClear": {
+    "message": "Clear"
+  },
+  "padConflictBefore": {
+    "message": "Already assigned to"
+  },
+  "padConflictAfter": {
+    "message": "Saving will reassign this gesture."
+  },
+  "padCancel": {
+    "message": "Cancel"
+  },
+  "padSave": {
+    "message": "Save Gesture"
+  },
+  "appearanceHeading": {
+    "message": "Appearance"
+  },
+  "appearanceSubtitle": {
+    "message": "Customize how the gesture trail and HUD look. Changes preview live in the test pad."
+  },
+  "behaviorHeading": {
+    "message": "Behavior"
+  },
+  "behaviorSubtitle": {
+    "message": "Choose your trigger button, tune stroke sensitivity, and configure rocker, wheel, and bypass behavior."
+  },
+  "behaviorTestPadDescription": {
+    "message": "Test your trigger button and sensitivity thresholds below without leaving Settings."
+  },
+  "showTrailLabel": {
+    "message": "Show gesture trail"
+  },
+  "showHudLabel": {
+    "message": "Show HUD action label"
+  },
+  "hudPositionLabel": {
+    "message": "HUD position"
+  },
+  "hudPosCenter": {
+    "message": "Center"
+  },
+  "hudPosTop": {
+    "message": "Top"
+  },
+  "hudPosBottom": {
+    "message": "Bottom"
+  },
+  "hudPosCursor": {
+    "message": "Near Cursor"
+  },
+  "trailColorLabel": {
+    "message": "Trail Color"
+  },
+  "trailColorSwatchAria": {
+    "message": "Use $1 trail color"
+  },
+  "trailColorCustom": {
+    "message": "Custom"
+  },
+  "trailColorCustomAria": {
+    "message": "Custom trail color"
+  },
+  "colorCrimson": {
+    "message": "Crimson"
+  },
+  "colorSky": {
+    "message": "Sky"
+  },
+  "colorEmerald": {
+    "message": "Emerald"
+  },
+  "colorAmber": {
+    "message": "Amber"
+  },
+  "colorSlate": {
+    "message": "Slate"
+  },
+  "trailWidthLabel": {
+    "message": "Trail width"
+  },
+  "trailOpacityLabel": {
+    "message": "Trail opacity"
+  },
+  "segmentDistanceLabel": {
+    "message": "Stroke segment distance"
+  },
+  "activationDeadzoneLabel": {
+    "message": "Activation deadzone"
+  },
+  "triggerButtonLabel": {
+    "message": "Trigger button"
+  },
+  "triggerButtonHint": {
+    "message": "Choose which mouse button starts stroke gestures."
+  },
+  "rockerGesturesLabel": {
+    "message": "Rocker gestures"
+  },
+  "rockerGesturesHint": {
+    "message": "Hold right-click + left-click for Back; hold left-click + right-click for Forward."
+  },
+  "wheelGesturesLabel": {
+    "message": "Wheel gestures"
+  },
+  "wheelGesturesHint": {
+    "message": "Hold right-click and scroll up or down to switch between tabs."
+  },
+  "invertWheelLabel": {
+    "message": "Invert wheel direction"
+  },
+  "invertWheelHint": {
+    "message": "Scroll up for next tab and scroll down for previous tab."
+  },
+  "wheelSpeedLabel": {
+    "message": "Wheel speed"
+  },
+  "wheelSpeedHint": {
+    "message": "Adjust how much scrolling switches tabs."
+  },
+  "wheelSpeedFast": {
+    "message": "Fast"
+  },
+  "wheelSpeedNormal": {
+    "message": "Normal"
+  },
+  "wheelSpeedSlow": {
+    "message": "Slow"
+  },
+  "doubleRightClickLabel": {
+    "message": "Double right-click for context menu (macOS / Linux)"
+  },
+  "doubleRightClickHint": {
+    "message": "Suppresses the first context menu on mouse down and opens it on a quick second right-click."
+  },
+  "bypassModifierLabel": {
+    "message": "Bypass modifier"
+  },
+  "bypassModifierHint": {
+    "message": "Hold this key while using $1 to temporarily bypass gestures on any site."
+  },
+  "liveTestPadHeading": {
+    "message": "Live Test Pad"
+  },
+  "liveTestPadDescription": {
+    "message": "Draw any of your configured gestures below (for example, ↓ → for Close Tab or → ↑ for New Tab) to test trail color and sensitivity."
+  },
+  "excludedHeading": {
+    "message": "Excluded Sites"
+  },
+  "excludedIntro": {
+    "message": "Disable gestures on web apps that use native drag behavior. Subdomains and embedded frames are automatically included."
+  },
+  "excludedShortcutAssignedBefore": {
+    "message": "Press"
+  },
+  "excludedShortcutAssignedAfter": {
+    "message": "on any page to pause or resume Trailcast there."
+  },
+  "excludedShortcutUnassigned": {
+    "message": "No pause shortcut is currently assigned in your browser."
+  },
+  "excludedChangeShortcut": {
+    "message": "Change shortcut"
+  },
+  "excludedSetShortcut": {
+    "message": "Set shortcut"
+  },
+  "excludedBypassTipBefore": {
+    "message": "Or hold"
+  },
+  "excludedBypassTipAfter": {
+    "message": "to bypass gestures once without excluding the site."
+  },
+  "excludedInputAria": {
+    "message": "Exclude domain"
+  },
+  "excludedAddSite": {
+    "message": "Add Site"
+  },
+  "excludedInvalidDomain": {
+    "message": "Enter a valid domain such as figma.com or maps.google.com."
+  },
+  "excludedDuplicateDomain": {
+    "message": "$1 is already excluded."
+  },
+  "excludedEmptyHeading": {
+    "message": "No excluded sites"
+  },
+  "excludedEmptyHint": {
+    "message": "Add a domain above (for example, figma.com) whenever you want native right-click drag behavior untouched."
+  },
+  "excludedRemove": {
+    "message": "Remove"
+  },
+  "excludedRemoveAria": {
+    "message": "Remove $1"
+  },
+  "backupHeading": {
+    "message": "Backup & Reset"
+  },
+  "backupSubtitle": {
+    "message": "Export your bindings and appearance as JSON, import a saved configuration, or restore Trailcast defaults."
+  },
+  "backupExportJson": {
+    "message": "Export JSON"
+  },
+  "backupImportJson": {
+    "message": "Import JSON"
+  },
+  "backupImportAria": {
+    "message": "Import settings JSON file"
+  },
+  "backupExported": {
+    "message": "Exported trailcast-settings.json."
+  },
+  "backupImported": {
+    "message": "Settings imported and synced."
+  },
+  "backupRestored": {
+    "message": "Restored default settings."
+  },
+  "backupResetHeading": {
+    "message": "Reset to Defaults"
+  },
+  "backupResetDescription": {
+    "message": "Restores all default gesture mappings, trail appearance, and sensitivity settings."
+  },
+  "backupResetButton": {
+    "message": "Reset All Settings"
+  },
+  "backupConfirmReset": {
+    "message": "Confirm Reset"
+  },
+  "backupCancel": {
+    "message": "Cancel"
+  },
+  "errorInvalidJson": {
+    "message": "Invalid JSON syntax."
+  },
+  "errorJsonMustBeObject": {
+    "message": "Settings file must contain a JSON object."
+  },
+  "errorLoadSettings": {
+    "message": "Could not load saved settings."
+  },
+  "errorSaveSettings": {
+    "message": "Failed to save settings."
+  },
+  "errorResetSettings": {
+    "message": "Failed to reset settings."
+  }
+}

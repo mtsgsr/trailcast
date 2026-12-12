@@ -1,26 +1,37 @@
 import { useEffect, useState } from 'react';
 import { browser } from 'wxt/browser';
-import { Archive, Ban, Check, MousePointerClick, Palette, X } from 'lucide-react';
+import {
+  Archive,
+  Ban,
+  Check,
+  MousePointerClick,
+  Palette,
+  SlidersHorizontal,
+  X,
+} from 'lucide-react';
 import { AppearanceForm } from '@/src/components/AppearanceForm/AppearanceForm';
 import { BackupPanel } from '@/src/components/BackupPanel/BackupPanel';
+import { BehaviorForm } from '@/src/components/BehaviorForm/BehaviorForm';
 import { BlocklistManager } from '@/src/components/BlocklistManager/BlocklistManager';
 import { GesturePad } from '@/src/components/GesturePad/GesturePad';
 import { GestureTable } from '@/src/components/GestureTable/GestureTable';
 import { useSettings } from '@/src/hooks/use-settings';
-import { formatGestureArrows } from '@/src/shared/actions';
+import { formatGestureArrows, getActionLabel } from '@/src/shared/actions';
 import { formatTriggerButtonLabel } from '@/src/shared/defaults';
+import { t, type MessageKey } from '@/src/shared/i18n';
 
-type SectionId = 'gestures' | 'appearance' | 'excluded' | 'backup';
+type SectionId = 'gestures' | 'appearance' | 'behavior' | 'excluded' | 'backup';
 
 const NAV_ITEMS: ReadonlyArray<{
   id: SectionId;
-  label: string;
+  labelKey: MessageKey;
   icon: typeof MousePointerClick;
 }> = [
-  { id: 'gestures', label: 'Gestures', icon: MousePointerClick },
-  { id: 'appearance', label: 'Appearance & Feel', icon: Palette },
-  { id: 'excluded', label: 'Excluded Sites', icon: Ban },
-  { id: 'backup', label: 'Backup & Reset', icon: Archive },
+  { id: 'gestures', labelKey: 'navGestures', icon: MousePointerClick },
+  { id: 'appearance', labelKey: 'navAppearance', icon: Palette },
+  { id: 'behavior', labelKey: 'navBehavior', icon: SlidersHorizontal },
+  { id: 'excluded', labelKey: 'navExcluded', icon: Ban },
+  { id: 'backup', labelKey: 'navBackup', icon: Archive },
 ];
 
 export function App() {
@@ -30,6 +41,10 @@ export function App() {
     () => new URLSearchParams(window.location.search).get('welcome') === '1',
   );
   const [pauseShortcut, setPauseShortcut] = useState<string | null>('Alt+Shift+P');
+
+  useEffect(() => {
+    document.title = t('optionsTitle');
+  }, []);
 
   useEffect(() => {
     const syncPauseShortcut = () => {
@@ -76,9 +91,9 @@ export function App() {
           <div className="flex items-center gap-3">
             <img src="/icon/48.png" alt="" className="h-8 w-8 rounded-md" />
             <div>
-              <h1 className="text-base font-semibold tracking-tight">Trailcast Settings</h1>
+              <h1 className="text-base font-semibold tracking-tight">{t('optionsTitle')}</h1>
               <p className="text-xs text-zinc-500 dark:text-zinc-400">
-                Fast, customizable mouse gestures for every webpage
+                {t('optionsSubtitle')}
               </p>
             </div>
           </div>
@@ -90,13 +105,13 @@ export function App() {
                 className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-medium text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-300"
               >
                 <Check className="h-3.5 w-3.5" aria-hidden="true" />
-                Saved
+                {t('statusSaved')}
               </span>
             )}
 
             <label className="inline-flex cursor-pointer items-center gap-2 text-sm font-medium">
               <span className="text-xs text-zinc-600 dark:text-zinc-400">
-                {settings.enabled ? 'Enabled' : 'Paused'}
+                {settings.enabled ? t('statusEnabled') : t('statusPaused')}
               </span>
               <input
                 type="checkbox"
@@ -110,7 +125,7 @@ export function App() {
       </header>
 
       <div className="mx-auto grid max-w-5xl grid-cols-1 gap-6 px-4 py-6 sm:px-6 md:grid-cols-[220px_1fr]">
-        <nav aria-label="Settings sections" className="flex flex-wrap gap-1 md:flex-col">
+        <nav aria-label={t('optionsNavAria')} className="flex flex-wrap gap-1 md:flex-col">
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             const active = activeSection === item.id;
@@ -127,7 +142,7 @@ export function App() {
                 }`}
               >
                 <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
-                {item.label}
+                {t(item.labelKey)}
               </button>
             );
           })}
@@ -145,17 +160,16 @@ export function App() {
                     id="quickstart-heading"
                     className="text-base font-semibold text-zinc-900 dark:text-zinc-100"
                   >
-                    Welcome to Trailcast — Quick Start
+                    {t('welcomeHeading')}
                   </h2>
                   <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
-                    Hold {formatTriggerButtonLabel(settings.triggerButton).toLowerCase()} and drag on
-                    any webpage to trigger an action. Try it on the pad below:
+                    {t('welcomePrompt', formatTriggerButtonLabel(settings.triggerButton).toLowerCase())}
                   </p>
                 </div>
 
                 <button
                   type="button"
-                  aria-label="Dismiss quick start"
+                  aria-label={t('welcomeDismissAria')}
                   onClick={dismissWelcome}
                   className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-zinc-400 transition hover:bg-zinc-100 hover:text-zinc-700 focus-visible:outline-2 focus-visible:outline-rose-600 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
                 >
@@ -165,13 +179,13 @@ export function App() {
 
               <div className="flex flex-wrap gap-2 text-xs">
                 <span className="rounded-md border border-zinc-200 bg-zinc-50 px-2.5 py-1 font-medium text-zinc-800 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100">
-                  {formatGestureArrows('L')} Back
+                  {formatGestureArrows('L')} {getActionLabel('historyBack')}
                 </span>
                 <span className="rounded-md border border-zinc-200 bg-zinc-50 px-2.5 py-1 font-medium text-zinc-800 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100">
-                  {formatGestureArrows('DR')} Close Tab
+                  {formatGestureArrows('DR')} {getActionLabel('closeTab')}
                 </span>
                 <span className="rounded-md border border-zinc-200 bg-zinc-50 px-2.5 py-1 font-medium text-zinc-800 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100">
-                  {formatGestureArrows('RU')} New Tab
+                  {formatGestureArrows('RU')} {getActionLabel('newTab')}
                 </span>
               </div>
 
@@ -183,7 +197,7 @@ export function App() {
                   onClick={dismissWelcome}
                   className="rounded-md border border-zinc-200 px-3 py-1.5 text-xs font-medium text-zinc-700 transition hover:bg-zinc-100 focus-visible:outline-2 focus-visible:outline-rose-600 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800"
                 >
-                  Dismiss
+                  {t('welcomeDismiss')}
                 </button>
               </div>
             </section>
@@ -202,7 +216,7 @@ export function App() {
             <div
               role="status"
               aria-busy="true"
-              aria-label="Loading settings"
+              aria-label={t('loadingSettingsAria')}
               className="space-y-3"
             >
               <div className="h-10 animate-pulse rounded-md bg-zinc-200 dark:bg-zinc-800" />
@@ -221,6 +235,13 @@ export function App() {
 
               {activeSection === 'appearance' && (
                 <AppearanceForm
+                  settings={settings}
+                  onChange={(updater) => void updateSettings(updater)}
+                />
+              )}
+
+              {activeSection === 'behavior' && (
+                <BehaviorForm
                   settings={settings}
                   onChange={(updater) => void updateSettings(updater)}
                 />

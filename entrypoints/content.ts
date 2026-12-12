@@ -4,13 +4,14 @@ import type { ActionId } from '@/src/shared/actions';
 import {
   isPingMessage,
   isShowHudNoticeMessage,
+  type ActionSource,
   type TrailcastMessage,
 } from '@/src/shared/messages';
 import { loadSettings, subscribeSettings } from '@/src/shared/storage';
 
 const TEARDOWN_EVENT = 'trailcast:teardown';
 
-function dispatchAction(actionId: ActionId, linkUrl?: string): void {
+function dispatchAction(actionId: ActionId, linkUrl?: string, source?: ActionSource): void {
   if (actionId === 'scrollTop') {
     window.scrollTo({ top: 0, behavior: 'smooth' });
     return;
@@ -29,6 +30,7 @@ function dispatchAction(actionId: ActionId, linkUrl?: string): void {
     type: 'EXECUTE_ACTION',
     actionId,
     ...(linkUrl ? { linkUrl } : {}),
+    ...(source ? { source } : {}),
   };
   void browser.runtime.sendMessage(message).catch(() => {
     // Ignore transient disconnect when background worker is restarting
@@ -73,6 +75,7 @@ export default defineContentScript({
       isContextValid: () => Boolean(browser.runtime?.id),
       getTopPageUrl: () => topPageUrl,
       onAction: dispatchAction,
+      onWheelAction: (actionId) => dispatchAction(actionId, undefined, 'wheel'),
     });
 
     void loadSettings().then((loaded) => controller.updateSettings(loaded));

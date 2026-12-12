@@ -2,8 +2,14 @@ import { browser, type Browser } from 'wxt/browser';
 import { resolveToolbarBadge } from '@/src/core/badge-state';
 import { isInjectableTab, toggleSiteExclusion } from '@/src/core/domain-matcher';
 import { createTabInjector } from '@/src/core/tab-injection';
+import { createWheelSwitchThrottle } from '@/src/core/wheel-throttle';
 import type { ActionId } from '@/src/shared/actions';
-import { DEFAULT_SETTINGS, type TrailcastSettings } from '@/src/shared/defaults';
+import {
+  DEFAULT_SETTINGS,
+  WHEEL_SPEED_PRESETS,
+  type TrailcastSettings,
+} from '@/src/shared/defaults';
+import { t } from '@/src/shared/i18n';
 import {
   isGetTabUrlMessage,
   isPingAck,
@@ -208,6 +214,8 @@ async function syncActiveTabBadges(settings: TrailcastSettings): Promise<void> {
   );
 }
 
+const wheelSwitchThrottle = createWheelSwitchThrottle();
+
 const tabInjector = createTabInjector({
   queryTabs: async () => {
     if (!browser.scripting?.executeScript) return [];
@@ -339,8 +347,10 @@ export default defineBackground(() => {
 
       const notice: ShowHudNoticeMessage = {
         type: 'SHOW_HUD_NOTICE',
-        badge: result.paused ? 'Paused' : 'Active',
-        label: result.paused ? `Paused on ${result.domain}` : `Resumed on ${result.domain}`,
+        badge: result.paused ? t('noticeBadgePaused') : t('noticeBadgeActive'),
+        label: result.paused
+          ? t('noticePausedOnSite', result.domain)
+          : t('noticeResumedOnSite', result.domain),
       };
       await browser.tabs.sendMessage(activeTab.id, notice, { frameId: 0 }).catch(() => {
         // Ignore tabs where the content script is unavailable
@@ -357,6 +367,19 @@ export default defineBackground(() => {
     }
 
     if (!isTrailcastMessage(message)) {
+      return;
+    }
+
+    if (
+      message.source === 'wheel' &&
+      (message.actionId === 'previousTab' || message.actionId === 'nextTab') &&
+      sender.tab?.windowId !== undefined &&
+      !wheelSwitchThrottle.shouldAllow(
+        sender.tab.windowId,
+        Date.now(),
+        WHEEL_SPEED_PRESETS[cachedSettings.wheelSpeed].cooldownMs,
+      )
+    ) {
       return;
     }
 

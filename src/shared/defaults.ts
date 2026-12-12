@@ -1,23 +1,34 @@
 import type { ActionId } from './actions';
+import { t } from './i18n';
 
 export type HudPosition = 'center' | 'top' | 'bottom' | 'cursor';
 export type BypassModifier = 'shift' | 'alt' | 'ctrl' | 'none';
 export type TriggerButton = 'right' | 'middle';
+export type WheelSpeed = 'fast' | 'normal' | 'slow';
+
+export const WHEEL_SPEED_PRESETS: Record<
+  WheelSpeed,
+  { cooldownMs: number; deltaThreshold: number }
+> = {
+  fast: { cooldownMs: 60, deltaThreshold: 80 },
+  normal: { cooldownMs: 110, deltaThreshold: 100 },
+  slow: { cooldownMs: 200, deltaThreshold: 150 },
+};
 
 export function formatTriggerButtonLabel(triggerButton: TriggerButton): string {
-  return triggerButton === 'middle' ? 'Middle-click' : 'Right-click';
+  return triggerButton === 'middle' ? t('triggerMiddle') : t('triggerRight');
 }
 
 export function formatBypassModifierLabel(modifier: BypassModifier): string {
   switch (modifier) {
     case 'shift':
-      return 'Shift';
+      return t('bypassShift');
     case 'alt':
-      return 'Alt';
+      return t('bypassAlt');
     case 'ctrl':
-      return 'Ctrl';
+      return t('bypassCtrl');
     case 'none':
-      return 'Off';
+      return t('bypassOff');
   }
 }
 
@@ -45,6 +56,7 @@ export interface TrailcastSettings {
   rockerGestures: boolean;
   wheelGestures: boolean;
   invertWheelDirection: boolean;
+  wheelSpeed: WheelSpeed;
   bypassModifier: BypassModifier;
   doubleRightClickContextMenu: boolean;
   excludedDomains: string[];
@@ -89,15 +101,16 @@ export const DEFAULT_SETTINGS: TrailcastSettings = {
   rockerGestures: false,
   wheelGestures: false,
   invertWheelDirection: false,
+  wheelSpeed: 'normal',
   bypassModifier: 'shift',
   doubleRightClickContextMenu: false,
   excludedDomains: [],
 };
 
 export const TRAIL_COLOR_SWATCHES = [
-  { name: 'Crimson', value: '#E11D48' },
-  { name: 'Sky', value: '#0284C7' },
-  { name: 'Emerald', value: '#059669' },
-  { name: 'Amber', value: '#D97706' },
-  { name: 'Slate', value: '#475569' },
+  { name: 'Crimson', labelKey: 'colorCrimson', value: '#E11D48' },
+  { name: 'Sky', labelKey: 'colorSky', value: '#0284C7' },
+  { name: 'Emerald', labelKey: 'colorEmerald', value: '#059669' },
+  { name: 'Amber', labelKey: 'colorAmber', value: '#D97706' },
+  { name: 'Slate', labelKey: 'colorSlate', value: '#475569' },
 ] as const;

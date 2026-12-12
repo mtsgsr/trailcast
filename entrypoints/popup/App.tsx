@@ -17,8 +17,14 @@ import {
   toggleSiteExclusion,
 } from '@/src/core/domain-matcher';
 import { useSettings } from '@/src/hooks/use-settings';
-import { ACTION_CATALOG, formatGestureArrows, type ActionId } from '@/src/shared/actions';
+import {
+  ACTION_CATALOG,
+  formatGestureArrows,
+  getActionLabel,
+  type ActionId,
+} from '@/src/shared/actions';
 import { formatBypassModifierLabel, formatTriggerButtonLabel } from '@/src/shared/defaults';
+import { t } from '@/src/shared/i18n';
 
 const PREVIEW_LIMIT = 4;
 
@@ -45,7 +51,9 @@ export function App() {
     }
     return ACTION_CATALOG.flatMap((action) => {
       const seq = seqByAction.get(action.id);
-      return seq ? [{ id: action.id, label: action.label, arrows: formatGestureArrows(seq) }] : [];
+      return seq
+        ? [{ id: action.id, label: getActionLabel(action.id), arrows: formatGestureArrows(seq) }]
+        : [];
     });
   }, [settings.bindings]);
 
@@ -77,22 +85,22 @@ export function App() {
   const statusBadge = !settings.enabled ? (
     <span className="inline-flex items-center gap-1 rounded-full bg-zinc-100 px-2 py-0.5 text-xs font-medium text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300">
       <PauseCircle className="h-3.5 w-3.5" aria-hidden="true" />
-      Paused
+      {t('statusPaused')}
     </span>
   ) : restricted ? (
     <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800 dark:bg-amber-950/70 dark:text-amber-300">
       <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
-      Restricted
+      {t('statusRestricted')}
     </span>
   ) : siteExcluded ? (
     <span className="inline-flex items-center gap-1 rounded-full bg-zinc-100 px-2 py-0.5 text-xs font-medium text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">
       <ShieldBan className="h-3.5 w-3.5" aria-hidden="true" />
-      Site Paused
+      {t('statusSitePaused')}
     </span>
   ) : (
     <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-medium text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-300">
       <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-      Active
+      {t('statusActive')}
     </span>
   );
 
@@ -108,16 +116,16 @@ export function App() {
 
       <div className="flex items-center justify-between rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2.5 dark:border-zinc-800 dark:bg-zinc-900">
         <div>
-          <span className="block text-sm font-medium">Mouse Gestures</span>
+          <span className="block text-sm font-medium">{t('popupGesturesTitle')}</span>
           <span className="text-xs text-zinc-500 dark:text-zinc-400">
-            {formatTriggerButtonLabel(settings.triggerButton)} drag anywhere on pages
+            {t('popupDragHint', formatTriggerButtonLabel(settings.triggerButton))}
           </span>
         </div>
         <button
           type="button"
           role="switch"
           aria-checked={settings.enabled}
-          aria-label="Toggle mouse gestures"
+          aria-label={t('popupToggleAria')}
           disabled={isLoading}
           onClick={toggleMaster}
           className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-600 ${
@@ -138,17 +146,14 @@ export function App() {
           className="flex items-start gap-2.5 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200"
         >
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-          <p>
-            Browser system pages (such as settings, internal pages, and extension stores) block
-            all extensions from running gestures.
-          </p>
+          <p>{t('popupRestrictedNotice')}</p>
         </div>
       ) : (
         siteDomain && (
           <div className="flex items-center justify-between gap-2 rounded-lg border border-zinc-200 px-3 py-2.5 dark:border-zinc-800">
             <div className="min-w-0">
               <span className="block text-[11px] uppercase tracking-wide text-zinc-500 dark:text-zinc-400">
-                Current site
+                {t('popupCurrentSite')}
               </span>
               <span className="block truncate font-mono text-xs font-medium">
                 {siteDomain}
@@ -159,7 +164,7 @@ export function App() {
               onClick={toggleCurrentSite}
               className="shrink-0 rounded-md border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-700 transition hover:bg-zinc-100 focus-visible:outline-2 focus-visible:outline-rose-600 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
             >
-              {siteExcluded ? 'Resume here' : 'Pause here'}
+              {siteExcluded ? t('popupResumeHere') : t('popupPauseHere')}
             </button>
           </div>
         )
@@ -167,9 +172,7 @@ export function App() {
 
       <div className="rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2.5 text-xs dark:border-zinc-800 dark:bg-zinc-900">
         {boundShortcuts.length === 0 ? (
-          <p className="text-center text-zinc-500 dark:text-zinc-400">
-            No gestures assigned yet. Open Settings to bind actions.
-          </p>
+          <p className="text-center text-zinc-500 dark:text-zinc-400">{t('popupNoGestures')}</p>
         ) : (
           <>
             <ul role="list" className="space-y-1.5">
@@ -194,12 +197,12 @@ export function App() {
               >
                 {showAllShortcuts ? (
                   <>
-                    Show fewer
+                    {t('popupShowFewer')}
                     <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" />
                   </>
                 ) : (
                   <>
-                    Show all ({boundShortcuts.length})
+                    {t('popupShowAll', String(boundShortcuts.length))}
                     <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
                   </>
                 )}
@@ -215,12 +218,17 @@ export function App() {
         className="flex w-full items-center justify-center gap-2 rounded-md bg-zinc-900 px-3 py-2 text-xs font-medium text-white transition hover:bg-zinc-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-600 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-200"
       >
         <Settings className="h-3.5 w-3.5" aria-hidden="true" />
-        Open Settings
+        {t('popupOpenSettings')}
       </button>
 
       {settings.enabled && !restricted && !siteExcluded && settings.bypassModifier !== 'none' && (
         <p className="text-center text-[11px] text-zinc-500 dark:text-zinc-400">
-          Hold <strong className="font-medium text-zinc-700 dark:text-zinc-300">{formatBypassModifierLabel(settings.bypassModifier)} + {formatTriggerButtonLabel(settings.triggerButton).toLowerCase()}</strong> to bypass gestures once.
+          {t('popupBypassTipBefore')}{' '}
+          <strong className="font-medium text-zinc-700 dark:text-zinc-300">
+            {formatBypassModifierLabel(settings.bypassModifier)} +{' '}
+            {formatTriggerButtonLabel(settings.triggerButton).toLowerCase()}
+          </strong>{' '}
+          {t('popupBypassTipAfter')}
         </p>
       )}
     </main>
