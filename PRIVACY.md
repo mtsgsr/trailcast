@@ -8,7 +8,7 @@ Trailcast does not collect personal information, browsing history, page contents
 
 ## Local and synced storage
 
-Trailcast stores one configuration object named `trailcastSettings` using `storage.sync`, with `storage.local` as a fallback when sync is unavailable. That object holds only your gesture bindings, trail appearance, sensitivity thresholds, trigger button, bypass modifier, rocker gestures, wheel speed and direction, and your list of excluded domains.
+Trailcast stores one configuration object named `trailcastSettings` using `storage.sync`, with `storage.local` as a fallback when sync is unavailable. That object holds only your gesture bindings, trail appearance, sensitivity thresholds, trigger button, bypass modifier, rocker gestures, wheel speed and direction, pinned-tab protection, idle cancellation, and your list of excluded domains.
 
 ## Network activity
 
