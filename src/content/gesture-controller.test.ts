@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { formatActionHudLabel } from '../shared/actions';
 import { DEFAULT_SETTINGS } from '../shared/defaults';
 import { attachGestureController } from './gesture-controller';
+import { GestureOverlay } from './overlay';
 
 function createPointerEvent(
   type: 'pointerdown' | 'pointermove' | 'pointerup' | 'pointercancel',
@@ -32,6 +33,7 @@ describe('attachGestureController', () => {
   let cleanup: (() => void) | undefined;
 
   afterEach(() => {
+    vi.restoreAllMocks();
     vi.useRealTimers();
     cleanup?.();
     cleanup = undefined;
@@ -1471,5 +1473,146 @@ describe('attachGestureController', () => {
     window.dispatchEvent(new WheelEvent('wheel', { deltaY: 150, buttons: 2, cancelable: true }));
     expect(onAction).toHaveBeenCalledTimes(4);
     expect(onAction).toHaveBeenNthCalledWith(4, 'nextTab');
+  });
+
+  it('cancels an active gesture on pointer stillness when cancelOnIdle is enabled and still suppresses release menu', () => {
+    vi.useFakeTimers();
+    const flashSpy = vi.spyOn(GestureOverlay.prototype, 'flashHud');
+    const onAction = vi.fn();
+    const controller = attachGestureController({
+      initialSettings: { ...DEFAULT_SETTINGS, cancelOnIdle: true },
+      onAction,
+    });
+    cleanup = controller.teardown;
+
+    document.body.dispatchEvent(
+      createPointerEvent('pointerdown', { button: 2, buttons: 2, clientX: 200, clientY: 200, bubbles: true }),
+    );
+    window.dispatchEvent(
+      createPointerEvent('pointermove', { buttons: 2, clientX: 140, clientY: 200 }),
+    );
+
+    vi.advanceTimersByTime(900);
+    expect(flashSpy).toHaveBeenCalledWith(
+      '×',
+      'Cancelled',
+      expect.objectContaining({ showHud: true }),
+      140,
+      200,
+    );
+
+    window.dispatchEvent(
+      createPointerEvent('pointerup', { button: 2, buttons: 0, clientX: 140, clientY: 200 }),
+    );
+    const menuEvent = new MouseEvent('contextmenu', {
+      button: 2,
+      bubbles: true,
+      cancelable: true,
+    });
+    window.dispatchEvent(menuEvent);
+
+    expect(menuEvent.defaultPrevented).toBe(true);
+    expect(onAction).not.toHaveBeenCalled();
+  });
+
+  it('resets the idle timer on movement and skips idle cancel when cancelOnIdle is false', () => {
+    vi.useFakeTimers();
+    const onAction = vi.fn();
+    const controller = attachGestureController({
+      initialSettings: { ...DEFAULT_SETTINGS, cancelOnIdle: true },
+      onAction,
+    });
+    cleanup = controller.teardown;
+
+    // Moving >= 3px before 900ms resets the idle timer so a deliberate stroke completes
+    document.body.dispatchEvent(
+      createPointerEvent('pointerdown', { button: 2, buttons: 2, clientX: 200, clientY: 200, bubbles: true }),
+    );
+    window.dispatchEvent(
+      createPointerEvent('pointermove', { buttons: 2, clientX: 140, clientY: 200 }),
+    );
+    vi.advanceTimersByTime(600);
+    window.dispatchEvent(
+      createPointerEvent('pointermove', { buttons: 2, clientX: 132, clientY: 200 }),
+    );
+    vi.advanceTimersByTime(600);
+    window.dispatchEvent(
+      createPointerEvent('pointerup', { button: 2, buttons: 0, clientX: 132, clientY: 200 }),
+    );
+    expect(onAction).toHaveBeenCalledWith('historyBack', undefined);
+
+    // With cancelOnIdle disabled, pausing 1500ms does not cancel
+    onAction.mockClear();
+    controller.updateSettings({ ...DEFAULT_SETTINGS, cancelOnIdle: false });
+    document.body.dispatchEvent(
+      createPointerEvent('pointerdown', { button: 2, buttons: 2, clientX: 200, clientY: 200, bubbles: true }),
+    );
+    window.dispatchEvent(
+      createPointerEvent('pointermove', { buttons: 2, clientX: 140, clientY: 200 }),
+    );
+    vi.advanceTimersByTime(1500);
+    window.dispatchEvent(
+      createPointerEvent('pointerup', { button: 2, buttons: 0, clientX: 140, clientY: 200 }),
+    );
+    expect(onAction).toHaveBeenCalledWith('historyBack', undefined);
+  });
+
+  it('flashes silent-action HUD confirmation for copyUrl and copyLinkUrl', () => {
+    vi.useFakeTimers();
+    const flashSpy = vi.spyOn(GestureOverlay.prototype, 'flashHud');
+    const onAction = vi.fn();
+    const controller = attachGestureController({
+      initialSettings: {
+        ...DEFAULT_SETTINGS,
+        bindings: { ...DEFAULT_SETTINGS.bindings, D: 'copyUrl' },
+        linkBindings: { ...DEFAULT_SETTINGS.linkBindings, D: 'copyLinkUrl' },
+      },
+      onAction,
+    });
+    cleanup = controller.teardown;
+
+    document.body.dispatchEvent(
+      createPointerEvent('pointerdown', { button: 2, buttons: 2, clientX: 200, clientY: 200, bubbles: true }),
+    );
+    window.dispatchEvent(
+      createPointerEvent('pointermove', { buttons: 2, clientX: 200, clientY: 260 }),
+    );
+    window.dispatchEvent(
+      createPointerEvent('pointerup', { button: 2, buttons: 0, clientX: 200, clientY: 260 }),
+    );
+
+    expect(onAction).toHaveBeenNthCalledWith(1, 'copyUrl', undefined);
+    expect(flashSpy).toHaveBeenNthCalledWith(
+      1,
+      '↓',
+      'Copy Page URL',
+      expect.objectContaining({ showHud: true }),
+      200,
+      260,
+    );
+
+    const anchor = document.createElement('a');
+    anchor.href = 'https://example.com/article';
+    document.body.appendChild(anchor);
+
+    anchor.dispatchEvent(
+      createPointerEvent('pointerdown', { button: 2, buttons: 2, clientX: 200, clientY: 200, bubbles: true }),
+    );
+    window.dispatchEvent(
+      createPointerEvent('pointermove', { buttons: 2, clientX: 200, clientY: 260 }),
+    );
+    window.dispatchEvent(
+      createPointerEvent('pointerup', { button: 2, buttons: 0, clientX: 200, clientY: 260 }),
+    );
+
+    expect(onAction).toHaveBeenNthCalledWith(2, 'copyLinkUrl', 'https://example.com/article');
+    expect(flashSpy).toHaveBeenNthCalledWith(
+      2,
+      '↓',
+      'Copy Link URL · example.com',
+      expect.objectContaining({ showHud: true }),
+      200,
+      260,
+    );
   });
 });

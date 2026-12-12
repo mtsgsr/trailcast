@@ -12,15 +12,20 @@ import {
   type TrailcastSettings,
   type TriggerButton,
 } from '../shared/defaults';
+import { t } from '../shared/i18n';
 import { GestureOverlay } from './overlay';
 
 const DOUBLE_RIGHT_CLICK_WINDOW_MS = 400;
 const POINTER_MOUSE_DEDUP_MS = 100;
 const WHEEL_ACCUM_RESET_MS = 200;
+const IDLE_CANCEL_MS = 900;
+const IDLE_MOVE_RESET_PX = 3;
 const MIN_SUBFRAME_DIMENSION = 120;
 
 const SILENT_FEEDBACK_ACTIONS = new Set<ActionId>([
   'openLinkInBackground',
+  'copyUrl',
+  'copyLinkUrl',
   'pinTab',
   'muteTab',
   'zoomIn',
@@ -129,6 +134,9 @@ export function attachGestureController({
   let suppressContextMenuTimer: number | null = null;
   let suppressClickTimer: number | null = null;
   let suppressAuxClickTimer: number | null = null;
+  let idleCancelTimer: number | null = null;
+  let idleAnchorX = 0;
+  let idleAnchorY = 0;
   let compatTriggerMouseUpTimer: number | null = null;
   let compatTriggerButton: number | null = null;
   let sawRightMouseDownOnPage = false;
@@ -292,6 +300,54 @@ export function attachGestureController({
     window.addEventListener('mouseup', handleDeferredLeftUp, true);
   };
 
+  const handleDeferredMiddleUp = (event: MouseEvent): void => {
+    if (!isMousePointerEvent(event) || event.button !== 1) return;
+    window.removeEventListener('pointerup', handleDeferredMiddleUp, true);
+    window.removeEventListener('mouseup', handleDeferredMiddleUp, true);
+    scheduleAuxClickSuppressionClear();
+  };
+
+  const awaitMiddleMouseUpToClearAuxSuppression = (): void => {
+    if (suppressAuxClickTimer !== null) {
+      window.clearTimeout(suppressAuxClickTimer);
+      suppressAuxClickTimer = null;
+    }
+    window.removeEventListener('pointerup', handleDeferredMiddleUp, true);
+    window.removeEventListener('mouseup', handleDeferredMiddleUp, true);
+    window.addEventListener('pointerup', handleDeferredMiddleUp, true);
+    window.addEventListener('mouseup', handleDeferredMiddleUp, true);
+  };
+
+  const clearIdleCancelTimer = (): void => {
+    if (idleCancelTimer !== null) {
+      window.clearTimeout(idleCancelTimer);
+      idleCancelTimer = null;
+    }
+  };
+
+  const scheduleIdleCancel = (): void => {
+    clearIdleCancelTimer();
+    if (!settings.cancelOnIdle || !isTracking || !recognizer.isActivated()) return;
+    idleCancelTimer = window.setTimeout(() => {
+      idleCancelTimer = null;
+      if (!isTracking || !recognizer.isActivated()) return;
+      const releaseButton =
+        pointerTriggerButton ?? getTriggerButtonMeta(settings.triggerButton).button;
+      const releaseX = lastClientX;
+      const releaseY = lastClientY;
+      const trailSettings = settings.trail;
+      stopTracking(false);
+      if (releaseButton === 2) {
+        suppressNextContextMenu = true;
+        awaitRightMouseUpToClearSuppression();
+      } else if (releaseButton === 1) {
+        suppressNextAuxClick = true;
+        awaitMiddleMouseUpToClearAuxSuppression();
+      }
+      overlay.flashHud('×', t('hudGestureCancelled'), trailSettings, releaseX, releaseY);
+    }, IDLE_CANCEL_MS);
+  };
+
   const attachPointerHoldListeners = (): void => {
     if (pointerListenersAttached) return;
     // Capture listeners on `window` still receive events when a canvas element calls setPointerCapture().
@@ -317,6 +373,7 @@ export function attachGestureController({
   };
 
   const stopTracking = (fade = false): void => {
+    clearIdleCancelTimer();
     if (!isTracking) return;
     const hadOverlay = overlayStarted;
     isTracking = false;
@@ -368,6 +425,7 @@ export function attachGestureController({
     awaitRightMouseUpToClearSuppression();
 
     if (isTracking) {
+      clearIdleCancelTimer();
       overlayStarted = false;
       overlay.destroy();
       recognizer.reset();
@@ -475,6 +533,15 @@ export function attachGestureController({
         const label = actionId ? formatActionHudLabel(actionId, linkHost) : null;
         overlay.updateHud(formatGestureArrows(sequence), label);
       }
+
+      if (
+        idleCancelTimer === null ||
+        Math.hypot(clientX - idleAnchorX, clientY - idleAnchorY) >= IDLE_MOVE_RESET_PX
+      ) {
+        idleAnchorX = clientX;
+        idleAnchorY = clientY;
+        scheduleIdleCancel();
+      }
     }
   };
 
@@ -546,6 +613,7 @@ export function attachGestureController({
   };
 
   const beginStrokeTracking = (event: MouseEvent, mode: 'pointer' | 'mouse'): void => {
+    clearIdleCancelTimer();
     rockerTriggered = false;
     wheelTriggered = false;
     suppressNextAuxClick = false;
@@ -985,6 +1053,7 @@ export function attachGestureController({
     resetWheelAccum();
     clearRightDownState();
     clearSuppressionTimers();
+    clearIdleCancelTimer();
     clearCompatTriggerMouseUpSuppression();
     window.removeEventListener('pointerdown', handlePointerDown, true);
     window.removeEventListener('mousedown', handleMouseDown, true);
@@ -993,6 +1062,8 @@ export function attachGestureController({
     window.removeEventListener('mouseup', handleDeferredRightUp, true);
     window.removeEventListener('pointerup', handleDeferredLeftUp, true);
     window.removeEventListener('mouseup', handleDeferredLeftUp, true);
+    window.removeEventListener('pointerup', handleDeferredMiddleUp, true);
+    window.removeEventListener('mouseup', handleDeferredMiddleUp, true);
     window.removeEventListener('wheel', handleWheel, true);
     window.removeEventListener('contextmenu', handleContextMenu, true);
     window.removeEventListener('click', handleClick, true);

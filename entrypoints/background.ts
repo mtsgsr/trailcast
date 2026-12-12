@@ -60,6 +60,7 @@ async function executeAction(
   actionId: ActionId,
   tab: Browser.tabs.Tab | undefined,
   linkUrl: string | undefined,
+  settings: TrailcastSettings,
 ): Promise<void> {
   const tabId = tab?.id;
 
@@ -82,7 +83,20 @@ async function executeAction(
       );
       return;
     case 'closeTab':
-      if (tabId !== undefined) await browser.tabs.remove(tabId);
+      if (tabId !== undefined) {
+        if (settings.protectPinnedTabs && tab?.pinned) {
+          const notice: ShowHudNoticeMessage = {
+            type: 'SHOW_HUD_NOTICE',
+            badge: t('noticeBadgeProtected'),
+            label: t('noticePinnedTabProtected'),
+          };
+          await browser.tabs.sendMessage(tabId, notice, { frameId: 0 }).catch(() => {
+            // Ignore tabs where the content script is unavailable
+          });
+          return;
+        }
+        await browser.tabs.remove(tabId);
+      }
       return;
     case 'reopenClosedTab':
       await browser.sessions.restore();
@@ -164,7 +178,11 @@ async function executeAction(
       return;
     case 'scrollTop':
     case 'scrollBottom':
-      // Handled directly in the content script for zero-latency scrolling
+    case 'scrollPageUp':
+    case 'scrollPageDown':
+    case 'copyUrl':
+    case 'copyLinkUrl':
+      // Handled directly in the content script for zero-latency execution and clipboard access
       return;
   }
 }
@@ -383,7 +401,7 @@ export default defineBackground(() => {
       return;
     }
 
-    void executeAction(message.actionId, sender.tab, message.linkUrl).catch(() => {
+    void executeAction(message.actionId, sender.tab, message.linkUrl, cachedSettings).catch(() => {
       // Ignore browser errors such as goBack with empty history or disallowed incognito
     });
   });

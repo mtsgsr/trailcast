@@ -74,6 +74,18 @@ describe('sanitizeSettings', () => {
     expect(sanitizeSettings({ wheelSpeed: 123 }).wheelSpeed).toBe('normal');
   });
 
+  it('preserves protectPinnedTabs boolean and defaults to true', () => {
+    expect(sanitizeSettings({}).protectPinnedTabs).toBe(true);
+    expect(sanitizeSettings({ protectPinnedTabs: false }).protectPinnedTabs).toBe(false);
+    expect(sanitizeSettings({ protectPinnedTabs: 'yes' }).protectPinnedTabs).toBe(true);
+  });
+
+  it('preserves cancelOnIdle boolean and defaults to false', () => {
+    expect(sanitizeSettings({}).cancelOnIdle).toBe(false);
+    expect(sanitizeSettings({ cancelOnIdle: true }).cancelOnIdle).toBe(true);
+    expect(sanitizeSettings({ cancelOnIdle: 1 }).cancelOnIdle).toBe(false);
+  });
+
   it('preserves valid bypassModifier values and defaults to shift', () => {
     expect(sanitizeSettings({}).bypassModifier).toBe('shift');
     expect(sanitizeSettings({ bypassModifier: 'alt' }).bypassModifier).toBe('alt');

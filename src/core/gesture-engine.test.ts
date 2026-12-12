@@ -133,6 +133,7 @@ describe('resolveGestureAction', () => {
   it('prefers linkBindings when gesture starts over a link', () => {
     expect(resolveGestureAction('RU', DEFAULT_SETTINGS, true)).toBe('openLinkInBackground');
     expect(resolveGestureAction('DU', DEFAULT_SETTINGS, true)).toBe('openLinkInForeground');
+    expect(resolveGestureAction('UD', DEFAULT_SETTINGS, true)).toBe('copyLinkUrl');
   });
 
   it('falls back to standard bindings over a link when no link override exists', () => {
@@ -147,11 +148,14 @@ describe('resolveGestureAction', () => {
     expect(resolveGestureAction('RD', DEFAULT_SETTINGS, false)).toBe('reloadTab');
     expect(resolveGestureAction('D', DEFAULT_SETTINGS, false)).toBe('scrollBottom');
     expect(resolveGestureAction('U', DEFAULT_SETTINGS, false)).toBe('scrollTop');
+    expect(resolveGestureAction('DL', DEFAULT_SETTINGS, false)).toBe('closeWindow');
+    expect(resolveGestureAction('LR', DEFAULT_SETTINGS, false)).toBe('newPrivateWindow');
+    expect(resolveGestureAction('RL', DEFAULT_SETTINGS, false)).toBe('muteTab');
   });
 
   it('returns null for unassigned or empty sequences', () => {
     expect(resolveGestureAction('', DEFAULT_SETTINGS, false)).toBeNull();
-    expect(resolveGestureAction('DL', DEFAULT_SETTINGS, false)).toBeNull();
+    expect(resolveGestureAction('LD', DEFAULT_SETTINGS, false)).toBeNull();
     expect(resolveGestureAction('UD', DEFAULT_SETTINGS, false)).toBeNull();
     expect(resolveGestureAction('LRUD', DEFAULT_SETTINGS, false)).toBeNull();
   });

@@ -23,6 +23,15 @@
   "action_scrollBottom": {
     "message": "Rolar para o fim"
   },
+  "action_scrollPageUp": {
+    "message": "Rolar uma página para cima"
+  },
+  "action_scrollPageDown": {
+    "message": "Rolar uma página para baixo"
+  },
+  "action_copyUrl": {
+    "message": "Copiar URL da página"
+  },
   "action_newTab": {
     "message": "Nova aba"
   },
@@ -58,6 +67,9 @@
   },
   "action_openLinkInForeground": {
     "message": "Abrir link em nova aba"
+  },
+  "action_copyLinkUrl": {
+    "message": "Copiar URL do link"
   },
   "action_newWindow": {
     "message": "Nova janela"
@@ -104,6 +116,9 @@
   "hudUnassignedCancel": {
     "message": "Sem ação · solte para cancelar"
   },
+  "hudGestureCancelled": {
+    "message": "Cancelado"
+  },
   "badgeTitleActive": {
     "message": "Trailcast"
   },
@@ -124,6 +139,12 @@
   },
   "noticeResumedOnSite": {
     "message": "Retomado em $1"
+  },
+  "noticeBadgeProtected": {
+    "message": "Fixada"
+  },
+  "noticePinnedTabProtected": {
+    "message": "Aba fixada está protegida"
   },
   "triggerRight": {
     "message": "Botão direito"
@@ -249,13 +270,19 @@
     "message": "Filtrar ações"
   },
   "gesturesFilterPlaceholder": {
-    "message": "Filtrar ações..."
+    "message": "Filtrar ações ou gestos (ex.: DR)..."
+  },
+  "gesturesAssignedOnly": {
+    "message": "Atribuídos ($1)"
   },
   "gesturesCategoriesAria": {
     "message": "Categorias de ações"
   },
   "gesturesNoMatch": {
     "message": "Nenhuma ação corresponde a \"$1\"."
+  },
+  "gesturesNoAssigned": {
+    "message": "Nenhum gesto atribuído ainda."
   },
   "gesturesUnassigned": {
     "message": "Sem gesto"
@@ -445,6 +472,18 @@
   },
   "bypassModifierHint": {
     "message": "Segure esta tecla ao usar o $1 para ignorar gestos temporariamente em qualquer site."
+  },
+  "protectPinnedTabsLabel": {
+    "message": "Proteger abas fixadas"
+  },
+  "protectPinnedTabsHint": {
+    "message": "Impede que o gesto Fechar aba feche abas fixadas."
+  },
+  "cancelOnIdleLabel": {
+    "message": "Parar o cursor para cancelar"
+  },
+  "cancelOnIdleHint": {
+    "message": "Cancela o gesto ativo se você mantiver o cursor parado por cerca de um segundo antes de soltar."
   },
   "liveTestPadHeading": {
     "message": "Área de teste ao vivo"

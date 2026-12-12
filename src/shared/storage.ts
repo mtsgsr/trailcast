@@ -150,6 +150,14 @@ export function sanitizeSettings(raw: unknown): TrailcastSettings {
       typeof record.doubleRightClickContextMenu === 'boolean'
         ? record.doubleRightClickContextMenu
         : DEFAULT_SETTINGS.doubleRightClickContextMenu,
+    protectPinnedTabs:
+      typeof record.protectPinnedTabs === 'boolean'
+        ? record.protectPinnedTabs
+        : DEFAULT_SETTINGS.protectPinnedTabs,
+    cancelOnIdle:
+      typeof record.cancelOnIdle === 'boolean'
+        ? record.cancelOnIdle
+        : DEFAULT_SETTINGS.cancelOnIdle,
     excludedDomains: sanitizeExcludedDomains(record.excludedDomains),
   };
 }

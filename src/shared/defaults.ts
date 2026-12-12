@@ -59,6 +59,8 @@ export interface TrailcastSettings {
   wheelSpeed: WheelSpeed;
   bypassModifier: BypassModifier;
   doubleRightClickContextMenu: boolean;
+  protectPinnedTabs: boolean;
+  cancelOnIdle: boolean;
   excludedDomains: string[];
 }
 
@@ -74,11 +76,15 @@ export const DEFAULT_BINDINGS: Record<string, ActionId> = {
   RD: 'reloadTab',
   UL: 'previousTab',
   UR: 'nextTab',
+  DL: 'closeWindow',
+  LR: 'newPrivateWindow',
+  RL: 'muteTab',
 };
 
 export const DEFAULT_LINK_BINDINGS: Record<string, ActionId> = {
   RU: 'openLinkInBackground',
   DU: 'openLinkInForeground',
+  UD: 'copyLinkUrl',
 };
 
 export const DEFAULT_SETTINGS: TrailcastSettings = {
@@ -104,6 +110,8 @@ export const DEFAULT_SETTINGS: TrailcastSettings = {
   wheelSpeed: 'normal',
   bypassModifier: 'shift',
   doubleRightClickContextMenu: false,
+  protectPinnedTabs: true,
+  cancelOnIdle: false,
   excludedDomains: [],
 };
 

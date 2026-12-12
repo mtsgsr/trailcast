@@ -268,6 +268,50 @@ export function BehaviorForm({ settings, onChange }: BehaviorFormProps) {
               </label>
             )}
 
+            <label className="flex items-start justify-between gap-3">
+              <div>
+                <span className="block text-sm font-medium text-zinc-800 dark:text-zinc-200">
+                  {t('protectPinnedTabsLabel')}
+                </span>
+                <span className="text-xs text-zinc-500 dark:text-zinc-400">
+                  {t('protectPinnedTabsHint')}
+                </span>
+              </div>
+              <input
+                type="checkbox"
+                checked={settings.protectPinnedTabs}
+                onChange={(e) =>
+                  onChange((prev) => ({
+                    ...prev,
+                    protectPinnedTabs: e.target.checked,
+                  }))
+                }
+                className="mt-1 h-4 w-4 shrink-0 accent-rose-600"
+              />
+            </label>
+
+            <label className="flex items-start justify-between gap-3">
+              <div>
+                <span className="block text-sm font-medium text-zinc-800 dark:text-zinc-200">
+                  {t('cancelOnIdleLabel')}
+                </span>
+                <span className="text-xs text-zinc-500 dark:text-zinc-400">
+                  {t('cancelOnIdleHint')}
+                </span>
+              </div>
+              <input
+                type="checkbox"
+                checked={settings.cancelOnIdle}
+                onChange={(e) =>
+                  onChange((prev) => ({
+                    ...prev,
+                    cancelOnIdle: e.target.checked,
+                  }))
+                }
+                className="mt-1 h-4 w-4 shrink-0 accent-rose-600"
+              />
+            </label>
+
             <div className="space-y-1.5 border-t border-zinc-200 pt-3 dark:border-zinc-800">
               <span className="block text-sm font-medium text-zinc-800 dark:text-zinc-200">
                 {t('bypassModifierLabel')}

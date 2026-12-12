@@ -11,6 +11,10 @@ export type ActionId =
   | 'hardReload'
   | 'scrollTop'
   | 'scrollBottom'
+  | 'scrollPageUp'
+  | 'scrollPageDown'
+  | 'copyUrl'
+  | 'copyLinkUrl'
   | 'newTab'
   | 'closeTab'
   | 'reopenClosedTab'
@@ -43,8 +47,11 @@ export const ACTION_CATALOG: readonly ActionDefinition[] = [
   { id: 'historyForward', label: 'Forward', category: 'navigation' },
   { id: 'reloadTab', label: 'Reload Page', category: 'navigation' },
   { id: 'hardReload', label: 'Hard Reload (Bypass Cache)', category: 'navigation' },
+  { id: 'copyUrl', label: 'Copy Page URL', category: 'navigation' },
   { id: 'scrollTop', label: 'Scroll to Top', category: 'scroll' },
   { id: 'scrollBottom', label: 'Scroll to Bottom', category: 'scroll' },
+  { id: 'scrollPageUp', label: 'Scroll Page Up', category: 'scroll' },
+  { id: 'scrollPageDown', label: 'Scroll Page Down', category: 'scroll' },
   { id: 'newTab', label: 'New Tab', category: 'tabs' },
   { id: 'closeTab', label: 'Close Tab', category: 'tabs' },
   { id: 'reopenClosedTab', label: 'Reopen Closed Tab', category: 'tabs' },
@@ -64,6 +71,12 @@ export const ACTION_CATALOG: readonly ActionDefinition[] = [
   {
     id: 'openLinkInForeground',
     label: 'Open Link in Foreground Tab',
+    category: 'links',
+    linkOnly: true,
+  },
+  {
+    id: 'copyLinkUrl',
+    label: 'Copy Link URL',
     category: 'links',
     linkOnly: true,
   },

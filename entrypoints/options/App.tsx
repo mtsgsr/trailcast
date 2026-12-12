@@ -19,11 +19,10 @@ import { useSettings } from '@/src/hooks/use-settings';
 import { formatGestureArrows, getActionLabel } from '@/src/shared/actions';
 import { formatTriggerButtonLabel } from '@/src/shared/defaults';
 import { t, type MessageKey } from '@/src/shared/i18n';
-
-type SectionId = 'gestures' | 'appearance' | 'behavior' | 'excluded' | 'backup';
+import { parseOptionsSectionHash, type OptionsSectionId } from '@/src/shared/options-section';
 
 const NAV_ITEMS: ReadonlyArray<{
-  id: SectionId;
+  id: OptionsSectionId;
   labelKey: MessageKey;
   icon: typeof MousePointerClick;
 }> = [
@@ -36,7 +35,9 @@ const NAV_ITEMS: ReadonlyArray<{
 
 export function App() {
   const { settings, isLoading, error, justSaved, updateSettings, resetSettings } = useSettings();
-  const [activeSection, setActiveSection] = useState<SectionId>('gestures');
+  const [activeSection, setActiveSection] = useState<OptionsSectionId>(() =>
+    parseOptionsSectionHash(window.location.hash),
+  );
   const [showWelcome, setShowWelcome] = useState(
     () => new URLSearchParams(window.location.search).get('welcome') === '1',
   );
@@ -45,6 +46,21 @@ export function App() {
   useEffect(() => {
     document.title = t('optionsTitle');
   }, []);
+
+  useEffect(() => {
+    const syncSectionFromHash = () => {
+      setActiveSection(parseOptionsSectionHash(window.location.hash));
+    };
+    window.addEventListener('hashchange', syncSectionFromHash);
+    return () => window.removeEventListener('hashchange', syncSectionFromHash);
+  }, []);
+
+  const selectSection = (section: OptionsSectionId) => {
+    setActiveSection(section);
+    const url = new URL(window.location.href);
+    url.hash = section;
+    window.history.replaceState({}, '', url.toString());
+  };
 
   useEffect(() => {
     const syncPauseShortcut = () => {
@@ -109,17 +125,28 @@ export function App() {
               </span>
             )}
 
-            <label className="inline-flex cursor-pointer items-center gap-2 text-sm font-medium">
-              <span className="text-xs text-zinc-600 dark:text-zinc-400">
+            <div className="inline-flex items-center gap-2">
+              <span className="text-xs font-medium text-zinc-600 dark:text-zinc-400">
                 {settings.enabled ? t('statusEnabled') : t('statusPaused')}
               </span>
-              <input
-                type="checkbox"
-                checked={settings.enabled}
-                onChange={(e) => void updateSettings({ enabled: e.target.checked })}
-                className="h-4 w-4 accent-rose-600"
-              />
-            </label>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={settings.enabled}
+                aria-label={t('popupToggleAria')}
+                disabled={isLoading}
+                onClick={() => void updateSettings((prev) => ({ ...prev, enabled: !prev.enabled }))}
+                className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-600 ${
+                  settings.enabled ? 'bg-rose-600' : 'bg-zinc-300 dark:bg-zinc-700'
+                }`}
+              >
+                <span
+                  className={`inline-block h-4 w-4 transform rounded-full bg-white shadow transition ${
+                    settings.enabled ? 'translate-x-6' : 'translate-x-1'
+                  }`}
+                />
+              </button>
+            </div>
           </div>
         </div>
       </header>
@@ -134,7 +161,7 @@ export function App() {
                 key={item.id}
                 type="button"
                 aria-current={active ? 'page' : undefined}
-                onClick={() => setActiveSection(item.id)}
+                onClick={() => selectSection(item.id)}
                 className={`inline-flex items-center gap-2.5 rounded-md px-3 py-2 text-sm font-medium transition focus-visible:outline-2 focus-visible:outline-rose-600 ${
                   active
                     ? 'bg-rose-600 text-white'

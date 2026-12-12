@@ -31,6 +31,7 @@ const CATEGORIES: ReadonlyArray<{ id: 'all' | ActionCategory; labelKey: MessageK
 export function GestureTable({ settings, onUpdateBindings }: GestureTableProps) {
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState<'all' | ActionCategory>('all');
+  const [assignedOnly, setAssignedOnly] = useState(false);
   const [editingAction, setEditingAction] = useState<{
     actionId: ActionId;
     isLink: boolean;
@@ -59,19 +60,35 @@ export function GestureTable({ settings, onUpdateBindings }: GestureTableProps) 
     return map;
   }, [settings.bindings, settings.linkBindings]);
 
+  const assignedCount = useMemo(
+    () => ACTION_CATALOG.filter((action) => sequenceForAction.has(action.id)).length,
+    [sequenceForAction],
+  );
+
   const filteredActions = useMemo(() => {
     const normalizedQuery = query.trim().toLowerCase();
+    const compactQuery = normalizedQuery.replace(/\s+/g, '');
     return ACTION_CATALOG.filter((action) => {
       if (category !== 'all' && action.category !== category) return false;
+      const seq = sequenceForAction.get(action.id);
+      if (assignedOnly && !seq) return false;
       if (!normalizedQuery) return true;
       const localizedLabel = getActionLabel(action.id).toLowerCase();
       const localizedCategory = t(`category_${action.category}` as MessageKey).toLowerCase();
+      const arrows = seq ? formatGestureArrows(seq) : '';
+      const compactArrows = arrows.replace(/\s+/g, '');
       return (
         localizedLabel.includes(normalizedQuery) ||
-        localizedCategory.includes(normalizedQuery)
+        localizedCategory.includes(normalizedQuery) ||
+        Boolean(
+          seq &&
+            (seq.toLowerCase().includes(compactQuery) ||
+              arrows.includes(normalizedQuery) ||
+              compactArrows.includes(compactQuery)),
+        )
       );
     });
-  }, [category, query]);
+  }, [assignedOnly, category, query, sequenceForAction]);
 
   const conflictActionLabel = useMemo(() => {
     if (!editingAction || !draftSequence) return null;
@@ -140,32 +157,47 @@ export function GestureTable({ settings, onUpdateBindings }: GestureTableProps) 
         </div>
       </div>
 
-      <div className="flex flex-wrap gap-1.5" role="tablist" aria-label={t('gesturesCategoriesAria')}>
-        {CATEGORIES.map((cat) => {
-          const active = category === cat.id;
-          return (
-            <button
-              key={cat.id}
-              type="button"
-              role="tab"
-              aria-selected={active}
-              onClick={() => setCategory(cat.id)}
-              className={`rounded-md px-2.5 py-1 text-xs font-medium transition focus-visible:outline-2 focus-visible:outline-rose-600 ${
-                active
-                  ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900'
-                  : 'border border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-100 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800'
-              }`}
-            >
-              {t(cat.labelKey)}
-            </button>
-          );
-        })}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap gap-1.5" role="tablist" aria-label={t('gesturesCategoriesAria')}>
+          {CATEGORIES.map((cat) => {
+            const active = category === cat.id;
+            return (
+              <button
+                key={cat.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => setCategory(cat.id)}
+                className={`rounded-md px-2.5 py-1 text-xs font-medium transition focus-visible:outline-2 focus-visible:outline-rose-600 ${
+                  active
+                    ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900'
+                    : 'border border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-100 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800'
+                }`}
+              >
+                {t(cat.labelKey)}
+              </button>
+            );
+          })}
+        </div>
+
+        <button
+          type="button"
+          aria-pressed={assignedOnly}
+          onClick={() => setAssignedOnly((prev) => !prev)}
+          className={`rounded-md px-2.5 py-1 text-xs font-medium transition focus-visible:outline-2 focus-visible:outline-rose-600 ${
+            assignedOnly
+              ? 'bg-rose-600 text-white'
+              : 'border border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-100 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800'
+          }`}
+        >
+          {t('gesturesAssignedOnly', String(assignedCount))}
+        </button>
       </div>
 
       <div className="overflow-hidden rounded-lg border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900">
         {filteredActions.length === 0 ? (
           <p role="status" className="px-4 py-8 text-center text-sm text-zinc-500">
-            {t('gesturesNoMatch', query)}
+            {query.trim() ? t('gesturesNoMatch', query) : t('gesturesNoAssigned')}
           </p>
         ) : (
           <ul role="list" className="divide-y divide-zinc-200 dark:divide-zinc-800">

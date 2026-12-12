@@ -1,4 +1,5 @@
 import { browser } from 'wxt/browser';
+import { copyTextToClipboard } from '@/src/content/clipboard';
 import { attachGestureController } from '@/src/content/gesture-controller';
 import type { ActionId } from '@/src/shared/actions';
 import {
@@ -11,7 +12,12 @@ import { loadSettings, subscribeSettings } from '@/src/shared/storage';
 
 const TEARDOWN_EVENT = 'trailcast:teardown';
 
-function dispatchAction(actionId: ActionId, linkUrl?: string, source?: ActionSource): void {
+function dispatchAction(
+  actionId: ActionId,
+  linkUrl?: string,
+  source?: ActionSource,
+  getPageUrl: () => string = () => window.location.href,
+): void {
   if (actionId === 'scrollTop') {
     window.scrollTo({ top: 0, behavior: 'smooth' });
     return;
@@ -23,6 +29,28 @@ function dispatchAction(actionId: ActionId, linkUrl?: string, source?: ActionSou
       document.body?.scrollHeight ?? 0,
     );
     window.scrollTo({ top: scrollHeight, behavior: 'smooth' });
+    return;
+  }
+
+  if (actionId === 'scrollPageUp') {
+    window.scrollBy({ top: -Math.round(window.innerHeight * 0.85), behavior: 'smooth' });
+    return;
+  }
+
+  if (actionId === 'scrollPageDown') {
+    window.scrollBy({ top: Math.round(window.innerHeight * 0.85), behavior: 'smooth' });
+    return;
+  }
+
+  if (actionId === 'copyUrl') {
+    void copyTextToClipboard(getPageUrl());
+    return;
+  }
+
+  if (actionId === 'copyLinkUrl') {
+    if (linkUrl) {
+      void copyTextToClipboard(linkUrl);
+    }
     return;
   }
 
@@ -74,7 +102,8 @@ export default defineContentScript({
     const controller = attachGestureController({
       isContextValid: () => Boolean(browser.runtime?.id),
       getTopPageUrl: () => topPageUrl,
-      onAction: dispatchAction,
+      onAction: (actionId, linkUrl) =>
+        dispatchAction(actionId, linkUrl, undefined, () => topPageUrl ?? window.location.href),
       onWheelAction: (actionId) => dispatchAction(actionId, undefined, 'wheel'),
     });
 
