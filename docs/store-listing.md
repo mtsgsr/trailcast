@@ -34,7 +34,7 @@ Trailcast runs zero analytics and makes zero network requests.
 - **`storage`.** Persist gesture bindings, appearance preferences, sensitivity values, and excluded domain rules in `trailcastSettings`.
 - **`tabs`.** Run tab navigation, tab creation, tab switching, zoom, pin, mute, and popup hostname detection.
 - **`sessions`.** Restore the most recently closed tab for the Reopen Closed Tab action.
-- **`scripting` (Chromium builds).** Inject `/content-scripts/content.js` into already-open `http` and `https` tabs when the user installs or updates Trailcast so existing tabs work without a manual reload.
+- **`scripting` (Chromium builds).** Inject `/content-scripts/content.js` into open `http` and `https` tabs on install, update, browser startup, or tab wake so existing and restored tabs work without a manual reload.
 - **`<all_urls>`.** Attach the right-click gesture listener on webpages where the user draws strokes.
 
 ## Visual asset checklist
