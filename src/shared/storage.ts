@@ -19,6 +19,24 @@ const VALID_BYPASS_MODIFIERS = new Set<BypassModifier>(['shift', 'alt', 'ctrl', 
 const VALID_TRIGGER_BUTTONS = new Set<TriggerButton>(['right', 'middle']);
 const VALID_WHEEL_SPEEDS = new Set<WheelSpeed>(['fast', 'normal', 'slow']);
 
+function readRecord(value: unknown): Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : {};
+}
+
+function readBoolean(value: unknown, fallback: boolean): boolean {
+  return typeof value === 'boolean' ? value : fallback;
+}
+
+function readEnum<T extends string>(
+  value: unknown,
+  allowed: ReadonlySet<T>,
+  fallback: T,
+): T {
+  return typeof value === 'string' && allowed.has(value as T) ? (value as T) : fallback;
+}
+
 function clamp(value: unknown, min: number, max: number, fallback: number): number {
   if (typeof value !== 'number' || !Number.isFinite(value)) {
     return fallback;
@@ -71,39 +89,27 @@ export function sanitizeSettings(raw: unknown): TrailcastSettings {
   }
 
   const record = raw as Record<string, unknown>;
-  const rawTrail =
-    typeof record.trail === 'object' && record.trail !== null
-      ? (record.trail as Record<string, unknown>)
-      : {};
-  const rawSensitivity =
-    typeof record.sensitivity === 'object' && record.sensitivity !== null
-      ? (record.sensitivity as Record<string, unknown>)
-      : {};
+  const rawTrail = readRecord(record.trail);
+  const rawSensitivity = readRecord(record.sensitivity);
 
   return {
-    enabled: typeof record.enabled === 'boolean' ? record.enabled : DEFAULT_SETTINGS.enabled,
+    enabled: readBoolean(record.enabled, DEFAULT_SETTINGS.enabled),
     bindings: sanitizeBindings(record.bindings, DEFAULT_SETTINGS.bindings),
     linkBindings: sanitizeBindings(record.linkBindings, DEFAULT_SETTINGS.linkBindings),
     trail: {
-      enabled:
-        typeof rawTrail.enabled === 'boolean'
-          ? rawTrail.enabled
-          : DEFAULT_SETTINGS.trail.enabled,
+      enabled: readBoolean(rawTrail.enabled, DEFAULT_SETTINGS.trail.enabled),
       color:
         typeof rawTrail.color === 'string' && HEX_COLOR_RE.test(rawTrail.color)
           ? rawTrail.color
           : DEFAULT_SETTINGS.trail.color,
       lineWidth: clamp(rawTrail.lineWidth, 1, 12, DEFAULT_SETTINGS.trail.lineWidth),
       opacity: clampOpacity(rawTrail.opacity, DEFAULT_SETTINGS.trail.opacity),
-      showHud:
-        typeof rawTrail.showHud === 'boolean'
-          ? rawTrail.showHud
-          : DEFAULT_SETTINGS.trail.showHud,
-      hudPosition:
-        typeof rawTrail.hudPosition === 'string' &&
-        VALID_HUD_POSITIONS.has(rawTrail.hudPosition as HudPosition)
-          ? (rawTrail.hudPosition as HudPosition)
-          : DEFAULT_SETTINGS.trail.hudPosition,
+      showHud: readBoolean(rawTrail.showHud, DEFAULT_SETTINGS.trail.showHud),
+      hudPosition: readEnum(
+        rawTrail.hudPosition,
+        VALID_HUD_POSITIONS,
+        DEFAULT_SETTINGS.trail.hudPosition,
+      ),
     },
     sensitivity: {
       minSegmentDistance: clamp(
@@ -119,45 +125,32 @@ export function sanitizeSettings(raw: unknown): TrailcastSettings {
         DEFAULT_SETTINGS.sensitivity.activationDistance,
       ),
     },
-    rockerGestures:
-      typeof record.rockerGestures === 'boolean'
-        ? record.rockerGestures
-        : DEFAULT_SETTINGS.rockerGestures,
-    triggerButton:
-      typeof record.triggerButton === 'string' &&
-      VALID_TRIGGER_BUTTONS.has(record.triggerButton as TriggerButton)
-        ? (record.triggerButton as TriggerButton)
-        : DEFAULT_SETTINGS.triggerButton,
-    wheelGestures:
-      typeof record.wheelGestures === 'boolean'
-        ? record.wheelGestures
-        : DEFAULT_SETTINGS.wheelGestures,
-    invertWheelDirection:
-      typeof record.invertWheelDirection === 'boolean'
-        ? record.invertWheelDirection
-        : DEFAULT_SETTINGS.invertWheelDirection,
-    wheelSpeed:
-      typeof record.wheelSpeed === 'string' &&
-      VALID_WHEEL_SPEEDS.has(record.wheelSpeed as WheelSpeed)
-        ? (record.wheelSpeed as WheelSpeed)
-        : DEFAULT_SETTINGS.wheelSpeed,
-    bypassModifier:
-      typeof record.bypassModifier === 'string' &&
-      VALID_BYPASS_MODIFIERS.has(record.bypassModifier as BypassModifier)
-        ? (record.bypassModifier as BypassModifier)
-        : DEFAULT_SETTINGS.bypassModifier,
-    doubleRightClickContextMenu:
-      typeof record.doubleRightClickContextMenu === 'boolean'
-        ? record.doubleRightClickContextMenu
-        : DEFAULT_SETTINGS.doubleRightClickContextMenu,
-    protectPinnedTabs:
-      typeof record.protectPinnedTabs === 'boolean'
-        ? record.protectPinnedTabs
-        : DEFAULT_SETTINGS.protectPinnedTabs,
-    cancelOnIdle:
-      typeof record.cancelOnIdle === 'boolean'
-        ? record.cancelOnIdle
-        : DEFAULT_SETTINGS.cancelOnIdle,
+    rockerGestures: readBoolean(record.rockerGestures, DEFAULT_SETTINGS.rockerGestures),
+    triggerButton: readEnum(
+      record.triggerButton,
+      VALID_TRIGGER_BUTTONS,
+      DEFAULT_SETTINGS.triggerButton,
+    ),
+    wheelGestures: readBoolean(record.wheelGestures, DEFAULT_SETTINGS.wheelGestures),
+    invertWheelDirection: readBoolean(
+      record.invertWheelDirection,
+      DEFAULT_SETTINGS.invertWheelDirection,
+    ),
+    wheelSpeed: readEnum(record.wheelSpeed, VALID_WHEEL_SPEEDS, DEFAULT_SETTINGS.wheelSpeed),
+    bypassModifier: readEnum(
+      record.bypassModifier,
+      VALID_BYPASS_MODIFIERS,
+      DEFAULT_SETTINGS.bypassModifier,
+    ),
+    doubleRightClickContextMenu: readBoolean(
+      record.doubleRightClickContextMenu,
+      DEFAULT_SETTINGS.doubleRightClickContextMenu,
+    ),
+    protectPinnedTabs: readBoolean(
+      record.protectPinnedTabs,
+      DEFAULT_SETTINGS.protectPinnedTabs,
+    ),
+    cancelOnIdle: readBoolean(record.cancelOnIdle, DEFAULT_SETTINGS.cancelOnIdle),
     excludedDomains: sanitizeExcludedDomains(record.excludedDomains),
   };
 }
@@ -183,29 +176,11 @@ export function parseImportedSettings(
   return { ok: true, settings: sanitizeSettings(parsed) };
 }
 
-export async function hasStoredSettings(): Promise<boolean> {
+async function readRawStoredSettings(): Promise<unknown> {
   try {
     const syncData = await browser.storage.sync.get(STORAGE_KEY);
-    if (syncData[STORAGE_KEY] !== undefined) return true;
-  } catch {
-    // Ignore sync error
-  }
-
-  try {
-    const localData = await browser.storage.local.get(STORAGE_KEY);
-    if (localData[STORAGE_KEY] !== undefined) return true;
-  } catch {
-    // Ignore local error
-  }
-
-  return false;
-}
-
-export async function loadSettings(): Promise<TrailcastSettings> {
-  try {
-    const data = await browser.storage.sync.get(STORAGE_KEY);
-    if (data[STORAGE_KEY] !== undefined) {
-      return sanitizeSettings(data[STORAGE_KEY]);
+    if (syncData[STORAGE_KEY] !== undefined) {
+      return syncData[STORAGE_KEY];
     }
   } catch {
     // Fallback to local storage when sync is unavailable (e.g. disabled in browser profile)
@@ -213,14 +188,19 @@ export async function loadSettings(): Promise<TrailcastSettings> {
 
   try {
     const localData = await browser.storage.local.get(STORAGE_KEY);
-    if (localData[STORAGE_KEY] !== undefined) {
-      return sanitizeSettings(localData[STORAGE_KEY]);
-    }
+    return localData[STORAGE_KEY];
   } catch {
-    // Ignore storage read failure and fall back to defaults
+    return undefined;
   }
+}
 
-  return structuredClone(DEFAULT_SETTINGS);
+export async function hasStoredSettings(): Promise<boolean> {
+  return (await readRawStoredSettings()) !== undefined;
+}
+
+export async function loadSettings(): Promise<TrailcastSettings> {
+  const stored = await readRawStoredSettings();
+  return stored !== undefined ? sanitizeSettings(stored) : structuredClone(DEFAULT_SETTINGS);
 }
 
 export async function saveSettings(settings: TrailcastSettings): Promise<TrailcastSettings> {

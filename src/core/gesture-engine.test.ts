@@ -99,7 +99,7 @@ describe('GestureRecognizer', () => {
     expect(recognizer.getSequence()).toBe('L');
   });
 
-  it('caps maximum sequence length at 8 directions', () => {
+  it('caps maximum sequence length at 8 directions and marks overflow on the 9th direction', () => {
     const recognizer = new GestureRecognizer({
       activationDistance: 10,
       minSegmentDistance: 20,
@@ -108,13 +108,25 @@ describe('GestureRecognizer', () => {
     recognizer.start(100, 100);
     let x = 100;
     let y = 100;
-    for (let i = 0; i < 12; i++) {
+    for (let i = 0; i < 8; i++) {
       x += i % 2 === 0 ? 30 : 0;
       y += i % 2 === 1 ? 30 : 0;
       recognizer.move(x, y);
     }
 
-    expect(recognizer.getSequence().length).toBeLessThanOrEqual(8);
+    expect(recognizer.isOverflowed()).toBe(false);
+    expect(recognizer.getSequence()).toHaveLength(8);
+
+    // 9th direction triggers overflow once and clears sequence so no partial action fires
+    expect(recognizer.move(x + 30, y)).toBe(true);
+    expect(recognizer.isOverflowed()).toBe(true);
+    expect(recognizer.getSequence()).toBe('');
+
+    // 10th direction stays invalid without re-triggering
+    expect(recognizer.move(x + 30, y + 30)).toBe(false);
+
+    recognizer.reset();
+    expect(recognizer.isOverflowed()).toBe(false);
   });
 
   it('clears state cleanly on reset', () => {

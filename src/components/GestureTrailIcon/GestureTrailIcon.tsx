@@ -1,6 +1,7 @@
 import type { CSSProperties } from 'react';
 import {
   buildTrailGeometry,
+  computeTrailAnimationMetrics,
   TRAIL_VIEWBOX_SIZE,
   type TrailGeometry,
 } from '../../core/trail-geometry';
@@ -31,9 +32,11 @@ export function GestureTrailIcon({
   if (!geometry) return null;
 
   const label = formatGestureArrows(sequence);
-  const drawFrom = animateEntrance ? 1 : Number((1 / sequence.length).toFixed(2));
-  const headFromX = Math.round((geometry.beforeEnd.x - geometry.end.x) * 100) / 100;
-  const headFromY = Math.round((geometry.beforeEnd.y - geometry.end.y) * 100) / 100;
+  const { drawFrom, headFromX, headFromY } = computeTrailAnimationMetrics(
+    sequence,
+    geometry,
+    animateEntrance,
+  );
   const strokeStyle = animate
     ? ({ '--tc-draw-from': String(drawFrom) } as CSSProperties & { '--tc-draw-from': string })
     : undefined;

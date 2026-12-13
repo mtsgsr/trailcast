@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { getBoundShortcuts } from './actions';
+import { getBoundShortcuts, getPreviewShortcuts } from './actions';
 import { DEFAULT_BINDINGS, DEFAULT_LINK_BINDINGS } from './defaults';
 
 describe('getBoundShortcuts', () => {
@@ -66,5 +66,24 @@ describe('getBoundShortcuts', () => {
       arrows: '↑ ↓',
       isLink: true,
     });
+  });
+
+  it('prioritizes everyday gestures for collapsed preview and fills remaining slots from other bindings', () => {
+    const shortcuts = getBoundShortcuts(DEFAULT_BINDINGS, DEFAULT_LINK_BINDINGS);
+    expect(getPreviewShortcuts(shortcuts).map((item) => item.id)).toEqual([
+      'historyBack',
+      'closeTab',
+      'newTab',
+      'reopenClosedTab',
+    ]);
+
+    const { DR: _removedCloseTab, ...withoutCloseTab } = DEFAULT_BINDINGS;
+    const partialShortcuts = getBoundShortcuts(withoutCloseTab, DEFAULT_LINK_BINDINGS);
+    expect(getPreviewShortcuts(partialShortcuts).map((item) => item.id)).toEqual([
+      'historyBack',
+      'newTab',
+      'reopenClosedTab',
+      'historyForward',
+    ]);
   });
 });

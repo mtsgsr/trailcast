@@ -271,14 +271,14 @@ export function App() {
               {activeSection === 'appearance' && (
                 <AppearanceForm
                   settings={settings}
-                  onChange={(updater) => void updateSettings(updater)}
+                  onChange={(updater, options) => void updateSettings(updater, options)}
                 />
               )}
 
               {activeSection === 'behavior' && (
                 <BehaviorForm
                   settings={settings}
-                  onChange={(updater) => void updateSettings(updater)}
+                  onChange={(updater, options) => void updateSettings(updater, options)}
                 />
               )}
 
@@ -296,17 +296,15 @@ export function App() {
               {activeSection === 'backup' && (
                 <BackupPanel
                   settings={settings}
-                  onImport={async (imported) => {
-                    await updateSettings(imported);
-                  }}
+                  onImport={(imported) => updateSettings(imported)}
                   onReset={resetSettings}
-                  onResetBindings={async () => {
-                    await updateSettings((prev) => ({
+                  onResetBindings={() =>
+                    updateSettings((prev) => ({
                       ...prev,
                       bindings: { ...DEFAULT_BINDINGS },
                       linkBindings: { ...DEFAULT_LINK_BINDINGS },
-                    }));
-                  }}
+                    }))
+                  }
                 />
               )}
             </>

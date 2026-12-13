@@ -1696,4 +1696,35 @@ describe('attachGestureController', () => {
     const second = traceUrd();
     expect(second.onAction).toHaveBeenCalledWith('toggleFullscreen', undefined);
   });
+
+  it('shows muted invalid-gesture HUD and cancels action after more than 8 directions', () => {
+    const hudSpy = vi.spyOn(GestureOverlay.prototype, 'updateHud');
+    const onAction = vi.fn();
+    const controller = attachGestureController({
+      initialSettings: DEFAULT_SETTINGS,
+      onAction,
+    });
+    cleanup = controller.teardown;
+
+    let x = 200;
+    let y = 200;
+    document.body.dispatchEvent(
+      createPointerEvent('pointerdown', { button: 2, buttons: 2, clientX: x, clientY: y, bubbles: true }),
+    );
+
+    for (let i = 0; i < 9; i++) {
+      x += i % 2 === 0 ? 40 : 0;
+      y += i % 2 === 1 ? 40 : 0;
+      window.dispatchEvent(
+        createPointerEvent('pointermove', { buttons: 2, clientX: x, clientY: y }),
+      );
+    }
+
+    expect(hudSpy).toHaveBeenLastCalledWith('×', 'Invalid gesture (release to cancel)', true);
+
+    window.dispatchEvent(
+      createPointerEvent('pointerup', { button: 2, buttons: 0, clientX: x, clientY: y }),
+    );
+    expect(onAction).not.toHaveBeenCalled();
+  });
 });

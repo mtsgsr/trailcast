@@ -4,11 +4,14 @@ import type { TrailcastSettings } from '../../shared/defaults';
 import { t } from '../../shared/i18n';
 import { exportSettingsJson, parseImportedSettings } from '../../shared/storage';
 
+const MAX_IMPORT_BYTES = 1024 * 1024;
+const EXPORT_URL_REVOKE_DELAY_MS = 1000;
+
 interface BackupPanelProps {
   settings: TrailcastSettings;
-  onImport: (settings: TrailcastSettings) => Promise<void>;
-  onReset: () => Promise<void>;
-  onResetBindings: () => Promise<void>;
+  onImport: (settings: TrailcastSettings) => Promise<boolean | void>;
+  onReset: () => Promise<boolean | void>;
+  onResetBindings: () => Promise<boolean | void>;
 }
 
 export function BackupPanel({
@@ -32,7 +35,8 @@ export function BackupPanel({
     anchor.href = url;
     anchor.download = 'trailcast-settings.json';
     anchor.click();
-    URL.revokeObjectURL(url);
+    // Defer revocation so browsers finish starting the blob download before freeing it.
+    window.setTimeout(() => URL.revokeObjectURL(url), EXPORT_URL_REVOKE_DELAY_MS);
     setStatusMessage({ kind: 'success', text: t('backupExported') });
   };
 
@@ -41,27 +45,45 @@ export function BackupPanel({
     event.target.value = '';
     if (!file) return;
 
-    const text = await file.text();
+    if (file.size > MAX_IMPORT_BYTES) {
+      setStatusMessage({ kind: 'error', text: t('errorImportFileTooLarge') });
+      return;
+    }
+
+    let text: string;
+    try {
+      text = await file.text();
+    } catch {
+      setStatusMessage({ kind: 'error', text: t('errorInvalidJson') });
+      return;
+    }
+
     const result = parseImportedSettings(text);
     if (!result.ok) {
       setStatusMessage({ kind: 'error', text: result.error });
       return;
     }
 
-    await onImport(result.settings);
-    setStatusMessage({ kind: 'success', text: t('backupImported') });
+    const saved = await onImport(result.settings);
+    setStatusMessage(
+      saved === false ? null : { kind: 'success', text: t('backupImported') },
+    );
   };
 
   const handleConfirmResetBindings = async () => {
-    await onResetBindings();
+    const saved = await onResetBindings();
     setConfirmTarget(null);
-    setStatusMessage({ kind: 'success', text: t('backupRestoredBindings') });
+    setStatusMessage(
+      saved === false ? null : { kind: 'success', text: t('backupRestoredBindings') },
+    );
   };
 
   const handleConfirmReset = async () => {
-    await onReset();
+    const saved = await onReset();
     setConfirmTarget(null);
-    setStatusMessage({ kind: 'success', text: t('backupRestored') });
+    setStatusMessage(
+      saved === false ? null : { kind: 'success', text: t('backupRestored') },
+    );
   };
 
   return (

@@ -16,6 +16,8 @@ export interface TrailGeometry {
 export const TRAIL_VIEWBOX_SIZE = 28;
 const VIEWBOX_PADDING = 5.5;
 const HAIRPIN_OFFSET = 0.42;
+const MAX_GEOMETRY_CACHE_SIZE = 128;
+const TRAIL_GEOMETRY_CACHE = new Map<string, TrailGeometry>();
 
 const DIRECTION_VECTORS: Record<GestureDirection, Point> = {
   U: { x: 0, y: -1 },
@@ -61,12 +63,27 @@ export function parseGestureSequence(input: string): string | null {
   return normalized || null;
 }
 
+export function computeTrailAnimationMetrics(
+  sequence: string,
+  geometry: TrailGeometry,
+  animateEntrance: boolean,
+): { drawFrom: number; headFromX: number; headFromY: number } {
+  return {
+    drawFrom: animateEntrance ? 1 : Number((1 / sequence.length).toFixed(2)),
+    headFromX: roundCoord(geometry.beforeEnd.x - geometry.end.x),
+    headFromY: roundCoord(geometry.beforeEnd.y - geometry.end.y),
+  };
+}
+
 /**
  * Converts a gesture sequence (e.g. "DR", "UD") into centered 28x28 SVG path data
  * with rounded corners and slight hairpin U-turns on 180-degree reversals.
  */
 export function buildTrailGeometry(sequence: string): TrailGeometry | null {
   if (!sequence) return null;
+
+  const cached = TRAIL_GEOMETRY_CACHE.get(sequence);
+  if (cached) return cached;
 
   const rawPoints: Point[] = [{ x: 0, y: 0 }];
   let current: Point = { x: 0, y: 0 };
@@ -151,5 +168,10 @@ export function buildTrailGeometry(sequence: string): TrailGeometry | null {
   const ay2 = roundCoord(end.y - headLen * Math.sin(angle + spread));
   const arrowData = `M ${ax1} ${ay1} L ${end.x} ${end.y} L ${ax2} ${ay2}`;
 
-  return { start, beforeEnd, end, pathData, arrowData };
+  const result: TrailGeometry = { start, beforeEnd, end, pathData, arrowData };
+  if (TRAIL_GEOMETRY_CACHE.size >= MAX_GEOMETRY_CACHE_SIZE) {
+    TRAIL_GEOMETRY_CACHE.clear();
+  }
+  TRAIL_GEOMETRY_CACHE.set(sequence, result);
+  return result;
 }

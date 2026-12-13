@@ -6,6 +6,7 @@ import {
   ChevronDown,
   ChevronUp,
   PauseCircle,
+  Search,
   Settings,
   ShieldBan,
 } from 'lucide-react';
@@ -18,16 +19,51 @@ import {
   toggleSiteExclusion,
 } from '@/src/core/domain-matcher';
 import { useSettings } from '@/src/hooks/use-settings';
-import { getBoundShortcuts } from '@/src/shared/actions';
+import { getBoundShortcuts, getPreviewShortcuts } from '@/src/shared/actions';
 import { formatBypassModifierLabel, formatTriggerButtonLabel } from '@/src/shared/defaults';
 import { t } from '@/src/shared/i18n';
+import type { OptionsSectionId } from '@/src/shared/options-section';
 
 const PREVIEW_LIMIT = 4;
+
+function renderStatusBadge(enabled: boolean, restricted: boolean, siteExcluded: boolean) {
+  if (!enabled) {
+    return (
+      <span className="inline-flex items-center gap-1 rounded-full bg-zinc-100 px-2 py-0.5 text-xs font-medium text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300">
+        <PauseCircle className="h-3.5 w-3.5" aria-hidden="true" />
+        {t('statusPaused')}
+      </span>
+    );
+  }
+  if (restricted) {
+    return (
+      <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800 dark:bg-amber-950/70 dark:text-amber-300">
+        <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
+        {t('statusRestricted')}
+      </span>
+    );
+  }
+  if (siteExcluded) {
+    return (
+      <span className="inline-flex items-center gap-1 rounded-full bg-zinc-100 px-2 py-0.5 text-xs font-medium text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">
+        <ShieldBan className="h-3.5 w-3.5" aria-hidden="true" />
+        {t('statusSitePaused')}
+      </span>
+    );
+  }
+  return (
+    <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-medium text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-300">
+      <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+      {t('statusActive')}
+    </span>
+  );
+}
 
 export function App() {
   const { settings, isLoading, updateSettings } = useSettings();
   const [tabUrl, setTabUrl] = useState<string | undefined>(undefined);
   const [showAllShortcuts, setShowAllShortcuts] = useState(false);
+  const [shortcutQuery, setShortcutQuery] = useState('');
 
   useEffect(() => {
     browser.tabs
@@ -45,9 +81,27 @@ export function App() {
     [settings.bindings, settings.linkBindings],
   );
 
-  const visibleShortcuts = showAllShortcuts
-    ? boundShortcuts
-    : boundShortcuts.slice(0, PREVIEW_LIMIT);
+  const previewShortcuts = useMemo(
+    () => getPreviewShortcuts(boundShortcuts, PREVIEW_LIMIT),
+    [boundShortcuts],
+  );
+
+  const filteredAllShortcuts = useMemo(() => {
+    const normalized = shortcutQuery.trim().toLowerCase();
+    if (!normalized) return boundShortcuts;
+    const compact = normalized.replace(/\s+/g, '');
+    return boundShortcuts.filter((item) => {
+      const compactArrows = item.arrows.replace(/\s+/g, '');
+      return (
+        item.label.toLowerCase().includes(normalized) ||
+        item.sequence.toLowerCase().includes(compact) ||
+        item.arrows.includes(normalized) ||
+        compactArrows.includes(compact)
+      );
+    });
+  }, [boundShortcuts, shortcutQuery]);
+
+  const visibleShortcuts = showAllShortcuts ? filteredAllShortcuts : previewShortcuts;
 
   const restricted = isRestrictedBrowserUrl(tabUrl);
   const rawHostname = tabUrl ? extractHostname(tabUrl) : null;
@@ -70,27 +124,14 @@ export function App() {
     void browser.runtime.openOptionsPage();
   };
 
-  const statusBadge = !settings.enabled ? (
-    <span className="inline-flex items-center gap-1 rounded-full bg-zinc-100 px-2 py-0.5 text-xs font-medium text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300">
-      <PauseCircle className="h-3.5 w-3.5" aria-hidden="true" />
-      {t('statusPaused')}
-    </span>
-  ) : restricted ? (
-    <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800 dark:bg-amber-950/70 dark:text-amber-300">
-      <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
-      {t('statusRestricted')}
-    </span>
-  ) : siteExcluded ? (
-    <span className="inline-flex items-center gap-1 rounded-full bg-zinc-100 px-2 py-0.5 text-xs font-medium text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">
-      <ShieldBan className="h-3.5 w-3.5" aria-hidden="true" />
-      {t('statusSitePaused')}
-    </span>
-  ) : (
-    <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-medium text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-300">
-      <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-      {t('statusActive')}
-    </span>
-  );
+  const openOptionsSection = (section: OptionsSectionId) => {
+    const url = `${browser.runtime.getURL('/options.html')}#${section}`;
+    void browser.tabs.create({ url }).catch(() => {
+      void browser.runtime.openOptionsPage();
+    });
+  };
+
+  const pausedDimClass = settings.enabled ? '' : 'opacity-50 transition-opacity';
 
   return (
     <main className="w-[320px] space-y-4 bg-white p-4 text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100">
@@ -99,7 +140,7 @@ export function App() {
           <img src="/icon/32.png" alt="" className="h-6 w-6 rounded" />
           <h1 className="text-sm font-semibold tracking-tight">Trailcast</h1>
         </div>
-        {statusBadge}
+        {renderStatusBadge(settings.enabled, restricted, siteExcluded)}
       </header>
 
       <div className="flex items-center justify-between rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2.5 dark:border-zinc-800 dark:bg-zinc-900">
@@ -138,7 +179,10 @@ export function App() {
         </div>
       ) : (
         siteDomain && (
-          <div className="flex items-center justify-between gap-2 rounded-lg border border-zinc-200 px-3 py-2.5 dark:border-zinc-800">
+          <div
+            data-testid="popup-site-card"
+            className={`flex items-center justify-between gap-2 rounded-lg border border-zinc-200 px-3 py-2.5 dark:border-zinc-800 ${pausedDimClass}`}
+          >
             <div className="min-w-0">
               <span className="block text-[11px] uppercase tracking-wide text-zinc-500 dark:text-zinc-400">
                 {t('popupCurrentSite')}
@@ -158,43 +202,89 @@ export function App() {
         )
       )}
 
-      <div className="rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2.5 text-xs dark:border-zinc-800 dark:bg-zinc-900">
+      <div
+        data-testid="popup-shortcuts-card"
+        className={`rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2.5 text-xs dark:border-zinc-800 dark:bg-zinc-900 ${pausedDimClass}`}
+      >
+        <div className="mb-2 flex items-center justify-between">
+          <span className="text-[11px] font-medium uppercase tracking-wide text-zinc-500 dark:text-zinc-400">
+            {t('popupShortcutsHeading')}
+          </span>
+          <button
+            type="button"
+            onClick={() => openOptionsSection('gestures')}
+            className="text-[11px] font-medium text-rose-600 transition hover:underline focus-visible:outline-2 focus-visible:outline-rose-600 dark:text-rose-400"
+          >
+            {t('popupEditGestures')}
+          </button>
+        </div>
+
         {boundShortcuts.length === 0 ? (
           <p className="text-center text-zinc-500 dark:text-zinc-400">{t('popupNoGestures')}</p>
         ) : (
           <>
-            <ul role="list" className="space-y-1.5">
-              {visibleShortcuts.map((item) => (
-                <li key={`${item.isLink ? 'link' : 'std'}-${item.id}`} className="flex items-center justify-between gap-2">
-                  <span className="flex min-w-0 items-center gap-1.5">
-                    <span className="truncate text-zinc-600 dark:text-zinc-400">
-                      {item.label}
-                    </span>
-                    {item.isLink && (
-                      <span className="shrink-0 rounded bg-zinc-200/80 px-1.5 py-0.5 text-[10px] font-medium text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400">
-                        {t('badgeLinkOverride')}
+            {showAllShortcuts && (
+              <div className="relative mb-2">
+                <Search
+                  className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-zinc-400"
+                  aria-hidden="true"
+                />
+                <input
+                  type="search"
+                  aria-label={t('popupSearchAria')}
+                  placeholder={t('popupSearchPlaceholder')}
+                  value={shortcutQuery}
+                  onChange={(e) => setShortcutQuery(e.target.value)}
+                  className="w-full rounded-md border border-zinc-200 bg-white py-1 pr-2.5 pl-7 text-xs text-zinc-900 placeholder:text-zinc-400 focus-visible:outline-2 focus-visible:outline-rose-600 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100"
+                />
+              </div>
+            )}
+
+            {visibleShortcuts.length === 0 ? (
+              <p role="status" className="py-3 text-center text-zinc-500 dark:text-zinc-400">
+                {t('popupNoSearchMatch')}
+              </p>
+            ) : (
+              <ul
+                role="list"
+                className={`space-y-1.5 ${showAllShortcuts ? 'max-h-40 overflow-y-auto pr-1' : ''}`}
+              >
+                {visibleShortcuts.map((item) => (
+                  <li key={`${item.isLink ? 'link' : 'std'}-${item.id}`} className="flex items-center justify-between gap-2">
+                    <span className="flex min-w-0 items-center gap-1.5">
+                      <span className="truncate text-zinc-600 dark:text-zinc-400">
+                        {item.label}
                       </span>
-                    )}
-                  </span>
-                  <span
-                    title={item.arrows}
-                    className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-zinc-200 bg-white dark:border-zinc-700 dark:bg-zinc-800"
-                  >
-                    <GestureTrailIcon
-                      sequence={item.sequence}
-                      color={settings.trail.color}
-                      size={20}
-                    />
-                  </span>
-                </li>
-              ))}
-            </ul>
+                      {item.isLink && (
+                        <span className="shrink-0 rounded bg-zinc-200/80 px-1.5 py-0.5 text-[10px] font-medium text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400">
+                          {t('badgeLinkOverride')}
+                        </span>
+                      )}
+                    </span>
+                    <span
+                      title={item.arrows}
+                      className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-zinc-200 bg-white dark:border-zinc-700 dark:bg-zinc-800"
+                    >
+                      <GestureTrailIcon
+                        sequence={item.sequence}
+                        color={settings.trail.color}
+                        size={20}
+                      />
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
 
             {boundShortcuts.length > PREVIEW_LIMIT && (
               <button
                 type="button"
                 aria-expanded={showAllShortcuts}
-                onClick={() => setShowAllShortcuts((prev) => !prev)}
+                onClick={() => {
+                  const next = !showAllShortcuts;
+                  setShowAllShortcuts(next);
+                  if (!next) setShortcutQuery('');
+                }}
                 className="mt-2 flex w-full items-center justify-center gap-1 border-t border-zinc-200 pt-2 text-[11px] font-medium text-zinc-600 transition hover:text-zinc-900 focus-visible:outline-2 focus-visible:outline-rose-600 dark:border-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-100"
               >
                 {showAllShortcuts ? (

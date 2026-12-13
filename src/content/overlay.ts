@@ -1,5 +1,6 @@
 import {
   buildTrailGeometry,
+  computeTrailAnimationMetrics,
   parseGestureSequence,
   TRAIL_VIEWBOX_SIZE,
 } from '../core/trail-geometry';
@@ -176,6 +177,26 @@ function clampNumber(value: number, min: number, max: number): number {
 }
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
+let cachedOverlaySheet: CSSStyleSheet | null | undefined;
+
+function getOverlayStyleSheet(): CSSStyleSheet | null {
+  if (cachedOverlaySheet !== undefined) return cachedOverlaySheet;
+  try {
+    if (
+      typeof CSSStyleSheet !== 'undefined' &&
+      typeof CSSStyleSheet.prototype.replaceSync === 'function'
+    ) {
+      const sheet = new CSSStyleSheet();
+      sheet.replaceSync(OVERLAY_CSS);
+      cachedOverlaySheet = sheet;
+      return sheet;
+    }
+  } catch {
+    // Fall back to inline <style> when constructable stylesheets are unavailable
+  }
+  cachedOverlaySheet = null;
+  return null;
+}
 
 /**
  * Builds an inline SVG mini-trail element for the live HUD when `badge` represents
@@ -209,9 +230,11 @@ export function createHudTrailSvg(
     dot.setAttribute('class', 'tc-trail-dot');
   }
 
-  const drawFrom = animateEntrance ? 1 : Number((1 / sequence.length).toFixed(2));
-  const headFromX = Math.round((geometry.beforeEnd.x - geometry.end.x) * 100) / 100;
-  const headFromY = Math.round((geometry.beforeEnd.y - geometry.end.y) * 100) / 100;
+  const { drawFrom, headFromX, headFromY } = computeTrailAnimationMetrics(
+    sequence,
+    geometry,
+    animateEntrance,
+  );
 
   const createStrokePath = (
     d: string,
@@ -285,9 +308,6 @@ export class GestureOverlay {
     // Closed Shadow DOM isolates Trailcast's canvas and HUD from host page stylesheets.
     const shadow = host.attachShadow({ mode: 'closed' });
 
-    const style = document.createElement('style');
-    style.textContent = OVERLAY_CSS;
-
     const root = document.createElement('div');
     root.className = 'tc-root';
 
@@ -348,7 +368,15 @@ export class GestureOverlay {
       this.labelEl = label;
     }
 
-    shadow.append(style, root);
+    const sheet = getOverlayStyleSheet();
+    if (sheet && 'adoptedStyleSheets' in shadow) {
+      shadow.adoptedStyleSheets = [sheet];
+      shadow.append(root);
+    } else {
+      const style = document.createElement('style');
+      style.textContent = OVERLAY_CSS;
+      shadow.append(style, root);
+    }
     this.mountHost(host, mountTarget);
 
     this.host = host;
@@ -366,7 +394,7 @@ export class GestureOverlay {
     }
   }
 
-  updateHud(arrows: string, actionLabel: string | null): void {
+  updateHud(arrows: string, actionLabel: string | null, muted = false): void {
     if (!this.hud || !this.arrowsEl || !this.labelEl || !this.dotEl) return;
 
     if (!arrows) {
@@ -388,12 +416,12 @@ export class GestureOverlay {
     } else {
       this.arrowsEl.textContent = arrows;
     }
-    if (actionLabel) {
+    if (actionLabel && !muted) {
       this.labelEl.textContent = actionLabel;
       this.labelEl.classList.remove('tc-unassigned');
       this.dotEl.style.opacity = '1';
     } else {
-      this.labelEl.textContent = t('hudUnassignedCancel');
+      this.labelEl.textContent = actionLabel ?? t('hudUnassignedCancel');
       this.labelEl.classList.add('tc-unassigned');
       this.dotEl.style.opacity = '0.45';
     }
@@ -435,25 +463,16 @@ export class GestureOverlay {
   }
 
   fadeOut(durationMs = 120): void {
-    if (this.holdTimerId !== null) {
-      window.clearTimeout(this.holdTimerId);
-      this.holdTimerId = null;
-    }
+    this.clearHoldTimer();
 
     if (!this.host || !this.root) {
       this.destroy();
       return;
     }
 
-    if (this.rafId !== null) {
-      window.cancelAnimationFrame(this.rafId);
-      this.rafId = null;
-    }
+    this.cancelPendingFrame();
     this.flushPoints();
-
-    if (this.fadeTimerId !== null) {
-      window.clearTimeout(this.fadeTimerId);
-    }
+    this.clearFadeTimer();
 
     this.root.style.transition = `opacity ${durationMs}ms ease-out`;
     // Force layout flush before setting opacity to 0 so the fade transition triggers reliably.
@@ -467,20 +486,9 @@ export class GestureOverlay {
   }
 
   destroy(): void {
-    if (this.holdTimerId !== null) {
-      window.clearTimeout(this.holdTimerId);
-      this.holdTimerId = null;
-    }
-
-    if (this.fadeTimerId !== null) {
-      window.clearTimeout(this.fadeTimerId);
-      this.fadeTimerId = null;
-    }
-
-    if (this.rafId !== null) {
-      window.cancelAnimationFrame(this.rafId);
-      this.rafId = null;
-    }
+    this.clearHoldTimer();
+    this.clearFadeTimer();
+    this.cancelPendingFrame();
 
     this.pendingPoints = [];
     this.lastDrawnPoint = null;
@@ -591,5 +599,26 @@ export class GestureOverlay {
 
     this.ctx.stroke();
     this.pendingPoints = [];
+  }
+
+  private clearHoldTimer(): void {
+    if (this.holdTimerId !== null) {
+      window.clearTimeout(this.holdTimerId);
+      this.holdTimerId = null;
+    }
+  }
+
+  private clearFadeTimer(): void {
+    if (this.fadeTimerId !== null) {
+      window.clearTimeout(this.fadeTimerId);
+      this.fadeTimerId = null;
+    }
+  }
+
+  private cancelPendingFrame(): void {
+    if (this.rafId !== null) {
+      window.cancelAnimationFrame(this.rafId);
+      this.rafId = null;
+    }
   }
 }

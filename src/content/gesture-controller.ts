@@ -7,17 +7,17 @@ import {
 } from '../shared/actions';
 import {
   DEFAULT_SETTINGS,
-  WHEEL_SPEED_PRESETS,
   type BypassModifier,
   type TrailcastSettings,
   type TriggerButton,
 } from '../shared/defaults';
 import { t } from '../shared/i18n';
+import { createButtonSuppression, isMousePointerEvent } from './button-suppression';
 import { GestureOverlay } from './overlay';
+import { createWheelGestureHandler } from './wheel-gesture';
 
 const DOUBLE_RIGHT_CLICK_WINDOW_MS = 400;
 const POINTER_MOUSE_DEDUP_MS = 100;
-const WHEEL_ACCUM_RESET_MS = 200;
 const IDLE_CANCEL_MS = 900;
 const IDLE_MOVE_RESET_PX = 3;
 const MIN_SUBFRAME_DIMENSION = 120;
@@ -55,12 +55,6 @@ function getTriggerButtonMeta(triggerButton: TriggerButton): { button: number; m
   return triggerButton === 'middle' ? { button: 1, mask: 4 } : { button: 2, mask: 2 };
 }
 
-function isMousePointerEvent(event: Event): boolean {
-  if (!('pointerType' in event)) return true;
-  const pointerType = (event as PointerEvent).pointerType;
-  return !pointerType || pointerType === 'mouse';
-}
-
 function isBypassModifierActive(
   event: { shiftKey: boolean; altKey: boolean; ctrlKey: boolean },
   modifier: BypassModifier,
@@ -94,6 +88,10 @@ function extractSafeLinkUrl(target: EventTarget | null): string | undefined {
   return undefined;
 }
 
+function formatLinkHost(linkUrl?: string): string | undefined {
+  return linkUrl ? extractHostname(linkUrl)?.replace(/^www\./, '') : undefined;
+}
+
 export function attachGestureController({
   initialSettings = structuredClone(DEFAULT_SETTINGS),
   isContextValid = () => true,
@@ -105,7 +103,7 @@ export function attachGestureController({
   onToggleFullscreen,
 }: GestureControllerOptions): GestureControllerHandle {
   let settings: TrailcastSettings = initialSettings;
-  let recognizer = new GestureRecognizer(settings.sensitivity);
+  const recognizer = new GestureRecognizer(settings.sensitivity);
   const overlay = new GestureOverlay();
 
   let isTracking = false;
@@ -129,15 +127,6 @@ export function attachGestureController({
   let startTarget: EventTarget | null = null;
   let rockerTriggered = false;
   let wheelTriggered = false;
-  let wheelDeltaAccum = 0;
-  let lastWheelSwitchTimestamp = -Infinity;
-  let lastWheelEventTimestamp = -Infinity;
-  let suppressNextContextMenu = false;
-  let suppressNextClick = false;
-  let suppressNextAuxClick = false;
-  let suppressContextMenuTimer: number | null = null;
-  let suppressClickTimer: number | null = null;
-  let suppressAuxClickTimer: number | null = null;
   let idleCancelTimer: number | null = null;
   let idleAnchorX = 0;
   let idleAnchorY = 0;
@@ -166,8 +155,7 @@ export function attachGestureController({
   };
 
   const resetWheelAccum = (): void => {
-    wheelDeltaAccum = 0;
-    lastWheelEventTimestamp = -Infinity;
+    wheelHandler.resetAccum();
   };
 
   const markRightDownOnPage = (): void => {
@@ -186,19 +174,27 @@ export function attachGestureController({
     }
   };
 
+  const scheduleRightDownClear = (): void => {
+    if (rightDownResetTimer !== null) {
+      window.clearTimeout(rightDownResetTimer);
+    }
+    rightDownResetTimer = window.setTimeout(() => {
+      sawRightMouseDownOnPage = false;
+      rightDownResetTimer = null;
+    }, 250);
+  };
+
+  const contextMenuSuppression = createButtonSuppression(2, () => {
+    resetWheelAccum();
+    scheduleRightDownClear();
+  });
+  const clickSuppression = createButtonSuppression(0);
+  const auxClickSuppression = createButtonSuppression(1);
+
   const clearSuppressionTimers = (): void => {
-    if (suppressContextMenuTimer !== null) {
-      window.clearTimeout(suppressContextMenuTimer);
-      suppressContextMenuTimer = null;
-    }
-    if (suppressClickTimer !== null) {
-      window.clearTimeout(suppressClickTimer);
-      suppressClickTimer = null;
-    }
-    if (suppressAuxClickTimer !== null) {
-      window.clearTimeout(suppressAuxClickTimer);
-      suppressAuxClickTimer = null;
-    }
+    contextMenuSuppression.clearTimer();
+    clickSuppression.clearTimer();
+    auxClickSuppression.clearTimer();
   };
 
   const clearCompatTriggerMouseUpSuppression = (): void => {
@@ -226,102 +222,6 @@ export function attachGestureController({
     );
   };
 
-  const scheduleRightDownClear = (): void => {
-    if (rightDownResetTimer !== null) {
-      window.clearTimeout(rightDownResetTimer);
-    }
-    rightDownResetTimer = window.setTimeout(() => {
-      sawRightMouseDownOnPage = false;
-      rightDownResetTimer = null;
-    }, 250);
-  };
-
-  const scheduleContextMenuSuppressionClear = (): void => {
-    if (suppressContextMenuTimer !== null) {
-      window.clearTimeout(suppressContextMenuTimer);
-    }
-    suppressContextMenuTimer = window.setTimeout(() => {
-      suppressNextContextMenu = false;
-      suppressContextMenuTimer = null;
-    }, 250);
-  };
-
-  const scheduleClickSuppressionClear = (): void => {
-    if (suppressClickTimer !== null) {
-      window.clearTimeout(suppressClickTimer);
-    }
-    suppressClickTimer = window.setTimeout(() => {
-      suppressNextClick = false;
-      suppressClickTimer = null;
-    }, 250);
-  };
-
-  const scheduleAuxClickSuppressionClear = (): void => {
-    if (suppressAuxClickTimer !== null) {
-      window.clearTimeout(suppressAuxClickTimer);
-    }
-    suppressAuxClickTimer = window.setTimeout(() => {
-      suppressNextAuxClick = false;
-      suppressAuxClickTimer = null;
-    }, 250);
-  };
-
-  const handleDeferredRightUp = (event: MouseEvent): void => {
-    if (!isMousePointerEvent(event) || event.button !== 2) return;
-    window.removeEventListener('pointerup', handleDeferredRightUp, true);
-    window.removeEventListener('mouseup', handleDeferredRightUp, true);
-    resetWheelAccum();
-    scheduleRightDownClear();
-    scheduleContextMenuSuppressionClear();
-  };
-
-  const awaitRightMouseUpToClearSuppression = (): void => {
-    if (suppressContextMenuTimer !== null) {
-      window.clearTimeout(suppressContextMenuTimer);
-      suppressContextMenuTimer = null;
-    }
-    window.removeEventListener('pointerup', handleDeferredRightUp, true);
-    window.removeEventListener('mouseup', handleDeferredRightUp, true);
-    window.addEventListener('pointerup', handleDeferredRightUp, true);
-    window.addEventListener('mouseup', handleDeferredRightUp, true);
-  };
-
-  const handleDeferredLeftUp = (event: MouseEvent): void => {
-    if (!isMousePointerEvent(event) || event.button !== 0) return;
-    window.removeEventListener('pointerup', handleDeferredLeftUp, true);
-    window.removeEventListener('mouseup', handleDeferredLeftUp, true);
-    scheduleClickSuppressionClear();
-  };
-
-  const awaitLeftMouseUpToClearClickSuppression = (): void => {
-    if (suppressClickTimer !== null) {
-      window.clearTimeout(suppressClickTimer);
-      suppressClickTimer = null;
-    }
-    window.removeEventListener('pointerup', handleDeferredLeftUp, true);
-    window.removeEventListener('mouseup', handleDeferredLeftUp, true);
-    window.addEventListener('pointerup', handleDeferredLeftUp, true);
-    window.addEventListener('mouseup', handleDeferredLeftUp, true);
-  };
-
-  const handleDeferredMiddleUp = (event: MouseEvent): void => {
-    if (!isMousePointerEvent(event) || event.button !== 1) return;
-    window.removeEventListener('pointerup', handleDeferredMiddleUp, true);
-    window.removeEventListener('mouseup', handleDeferredMiddleUp, true);
-    scheduleAuxClickSuppressionClear();
-  };
-
-  const awaitMiddleMouseUpToClearAuxSuppression = (): void => {
-    if (suppressAuxClickTimer !== null) {
-      window.clearTimeout(suppressAuxClickTimer);
-      suppressAuxClickTimer = null;
-    }
-    window.removeEventListener('pointerup', handleDeferredMiddleUp, true);
-    window.removeEventListener('mouseup', handleDeferredMiddleUp, true);
-    window.addEventListener('pointerup', handleDeferredMiddleUp, true);
-    window.addEventListener('mouseup', handleDeferredMiddleUp, true);
-  };
-
   const clearIdleCancelTimer = (): void => {
     if (idleCancelTimer !== null) {
       window.clearTimeout(idleCancelTimer);
@@ -342,11 +242,11 @@ export function attachGestureController({
       const trailSettings = settings.trail;
       stopTracking(false);
       if (releaseButton === 2) {
-        suppressNextContextMenu = true;
-        awaitRightMouseUpToClearSuppression();
+        contextMenuSuppression.arm();
+        contextMenuSuppression.awaitReleaseToClear();
       } else if (releaseButton === 1) {
-        suppressNextAuxClick = true;
-        awaitMiddleMouseUpToClearAuxSuppression();
+        auxClickSuppression.arm();
+        auxClickSuppression.awaitReleaseToClear();
       }
       overlay.flashHud('×', t('hudGestureCancelled'), trailSettings, releaseX, releaseY);
     }, IDLE_CANCEL_MS);
@@ -406,75 +306,26 @@ export function attachGestureController({
     }
   };
 
-  const handleWheel = (event: WheelEvent): void => {
-    if (!isContextValid()) {
-      teardown();
-      return;
-    }
-    if (
-      isBypassModifierActive(event, settings.bypassModifier) ||
-      !isActiveOnCurrentPage() ||
-      !settings.wheelGestures ||
-      event.deltaY === 0
-    ) {
-      return;
-    }
-    const trackingRightButton = isTracking && settings.triggerButton === 'right';
-    if (!trackingRightButton && (event.buttons & 2) === 0) return;
-
-    event.preventDefault();
-    event.stopPropagation();
-
-    wheelTriggered = true;
-    suppressNextContextMenu = true;
-    awaitRightMouseUpToClearSuppression();
-
-    if (isTracking) {
-      clearIdleCancelTimer();
-      overlayStarted = false;
-      overlay.destroy();
-      recognizer.reset();
-    }
-
-    const now = Date.now();
-    if (
-      now - lastWheelEventTimestamp > WHEEL_ACCUM_RESET_MS ||
-      (wheelDeltaAccum !== 0 && Math.sign(event.deltaY) !== Math.sign(wheelDeltaAccum))
-    ) {
-      wheelDeltaAccum = 0;
-    }
-    lastWheelEventTimestamp = now;
-
-    const { cooldownMs, deltaThreshold } = WHEEL_SPEED_PRESETS[settings.wheelSpeed];
-
-    if (now - lastWheelSwitchTimestamp < cooldownMs) {
-      return;
-    }
-
-    wheelDeltaAccum += event.deltaY;
-    if (Math.abs(wheelDeltaAccum) < deltaThreshold) {
-      return;
-    }
-
-    const scrollUp = wheelDeltaAccum < 0;
-    const action: ActionId = settings.invertWheelDirection
-      ? scrollUp
-        ? 'nextTab'
-        : 'previousTab'
-      : scrollUp
-        ? 'previousTab'
-        : 'nextTab';
-    wheelDeltaAccum = 0;
-    lastWheelSwitchTimestamp = now;
-    (onWheelAction ?? onAction)(action);
-  };
-
-  const syncWheelListener = (): void => {
-    window.removeEventListener('wheel', handleWheel, true);
-    if (settings.wheelGestures) {
-      window.addEventListener('wheel', handleWheel, { capture: true, passive: false });
-    }
-  };
+  const wheelHandler = createWheelGestureHandler({
+    isContextValid,
+    onInvalidated: () => teardown(),
+    getSettings: () => settings,
+    isActiveOnCurrentPage,
+    isBypassActive: (event) => isBypassModifierActive(event, settings.bypassModifier),
+    isTrackingRightButton: () => isTracking && settings.triggerButton === 'right',
+    onWheelTriggered: () => {
+      wheelTriggered = true;
+      contextMenuSuppression.arm();
+      contextMenuSuppression.awaitReleaseToClear();
+      if (isTracking) {
+        clearIdleCancelTimer();
+        overlayStarted = false;
+        overlay.destroy();
+        recognizer.reset();
+      }
+    },
+    onAction: (action) => (onWheelAction ?? onAction)(action),
+  });
 
   const resetPointerHoldState = (): void => {
     isPointerTriggerHeld = false;
@@ -530,13 +381,15 @@ export function attachGestureController({
       overlay.addPoint(clientX, clientY);
 
       if (directionAdded) {
-        const sequence = recognizer.getSequence();
-        const actionId = resolveGestureAction(sequence, settings, Boolean(startLinkUrl));
-        const linkHost = startLinkUrl
-          ? extractHostname(startLinkUrl)?.replace(/^www\./, '')
-          : undefined;
-        const label = actionId ? formatActionHudLabel(actionId, linkHost) : null;
-        overlay.updateHud(formatGestureArrows(sequence), label);
+        if (recognizer.isOverflowed()) {
+          overlay.updateHud('×', t('hudInvalidGesture'), true);
+        } else {
+          const sequence = recognizer.getSequence();
+          const actionId = resolveGestureAction(sequence, settings, Boolean(startLinkUrl));
+          const linkHost = formatLinkHost(startLinkUrl);
+          const label = actionId ? formatActionHudLabel(actionId, linkHost) : null;
+          overlay.updateHud(formatGestureArrows(sequence), label);
+        }
       }
 
       if (
@@ -548,6 +401,20 @@ export function attachGestureController({
         scheduleIdleCancel();
       }
     }
+  };
+
+  const dispatchStrokeAction = (
+    actionId: ActionId,
+    linkUrl: string | undefined,
+    downX: number,
+    downY: number,
+    downTarget: EventTarget | null,
+  ): void => {
+    if (actionId === 'toggleFullscreen' && onToggleFullscreen) {
+      onToggleFullscreen(downX, downY, downTarget);
+      return;
+    }
+    onAction(actionId, linkUrl);
   };
 
   const finishTrackingStroke = (releaseButton: number): void => {
@@ -571,30 +438,28 @@ export function attachGestureController({
 
     if (hadRocker || hadWheel) {
       stopTracking(true);
-      suppressNextContextMenu = true;
-      scheduleContextMenuSuppressionClear();
+      contextMenuSuppression.arm();
+      contextMenuSuppression.scheduleClear();
       return;
     }
 
     if (activated && releaseButton === 1) {
       // Suppress the browser's release `auxclick` when a middle-drag gesture ran over a link.
-      suppressNextAuxClick = true;
-      scheduleAuxClickSuppressionClear();
+      auxClickSuppression.arm();
+      auxClickSuppression.scheduleClear();
     }
 
     if (activated && sequence) {
       if (releaseButton === 2) {
         // On Windows, `contextmenu` fires on release; suppress it when a gesture ran.
-        suppressNextContextMenu = true;
-        scheduleContextMenuSuppressionClear();
+        contextMenuSuppression.arm();
+        contextMenuSuppression.scheduleClear();
       }
 
       const actionId = resolveGestureAction(sequence, settings, Boolean(linkUrl));
       if (actionId && SILENT_FEEDBACK_ACTIONS.has(actionId)) {
         stopTracking(false);
-        const linkHost = linkUrl
-          ? extractHostname(linkUrl)?.replace(/^www\./, '')
-          : undefined;
+        const linkHost = formatLinkHost(linkUrl);
         overlay.flashHud(
           formatGestureArrows(sequence),
           formatActionHudLabel(actionId, linkHost),
@@ -602,41 +467,71 @@ export function attachGestureController({
           releaseX,
           releaseY,
         );
-        if (actionId === 'toggleFullscreen' && onToggleFullscreen) {
-          onToggleFullscreen(downX, downY, downTarget);
-        } else {
-          onAction(actionId, linkUrl);
-        }
+        dispatchStrokeAction(actionId, linkUrl, downX, downY, downTarget);
         return;
       }
 
       stopTracking(true);
       if (actionId) {
-        if (actionId === 'toggleFullscreen' && onToggleFullscreen) {
-          onToggleFullscreen(downX, downY, downTarget);
-        } else {
-          onAction(actionId, linkUrl);
-        }
+        dispatchStrokeAction(actionId, linkUrl, downX, downY, downTarget);
       }
       return;
     }
 
     stopTracking(true);
     if (activated && releaseButton === 2) {
-      suppressNextContextMenu = true;
-      scheduleContextMenuSuppressionClear();
+      contextMenuSuppression.arm();
+      contextMenuSuppression.scheduleClear();
     }
+  };
+
+  const shouldAllowDoubleRightClick = (now: number): boolean => {
+    if (now - lastRightDownTimestamp <= DOUBLE_RIGHT_CLICK_WINDOW_MS) {
+      lastRightDownTimestamp = 0;
+      contextMenuSuppression.disarm();
+      return true;
+    }
+    lastRightDownTimestamp = now;
+    contextMenuSuppression.arm();
+    return false;
+  };
+
+  const triggerRockerAction = (
+    direction: 'back' | 'forward',
+    { isPointer, awaitRelease }: { isPointer: boolean; awaitRelease: boolean },
+  ): void => {
+    if (isPointer) {
+      lastPointerRockerTime = Date.now();
+    }
+    contextMenuSuppression.arm();
+    clickSuppression.arm();
+
+    if (awaitRelease) {
+      contextMenuSuppression.awaitReleaseToClear();
+      clickSuppression.awaitReleaseToClear();
+    } else {
+      clearSuppressionTimers();
+    }
+
+    if (direction === 'back') {
+      if (isPointer) isLeftChordPressed = true;
+      rockerTriggered = true;
+      stopTracking(false);
+      onAction('historyBack');
+      return;
+    }
+
+    if (isPointer) isRightChordPressed = true;
+    markRightDownOnPage();
+    onAction('historyForward');
   };
 
   const beginStrokeTracking = (event: MouseEvent, mode: 'pointer' | 'mouse'): void => {
     clearIdleCancelTimer();
     rockerTriggered = false;
     wheelTriggered = false;
-    suppressNextAuxClick = false;
-    if (suppressAuxClickTimer !== null) {
-      window.clearTimeout(suppressAuxClickTimer);
-      suppressAuxClickTimer = null;
-    }
+    auxClickSuppression.disarm();
+    auxClickSuppression.clearTimer();
     resetWheelAccum();
     isTracking = true;
     trackingMode = mode;
@@ -647,7 +542,7 @@ export function attachGestureController({
     lastClientY = event.clientY;
     startLinkUrl = extractSafeLinkUrl(event.target);
     startTarget = event.target;
-    recognizer = new GestureRecognizer(settings.sensitivity);
+    recognizer.setSensitivity(settings.sensitivity);
     recognizer.start(startX, startY);
 
     if (mode === 'pointer') {
@@ -708,21 +603,14 @@ export function attachGestureController({
             isActiveOnCurrentPage() &&
             !isBypassModifierActive(event, settings.bypassModifier)
           ) {
-            isLeftChordPressed = true;
-            lastPointerRockerTime = Date.now();
-            rockerTriggered = true;
-            suppressNextClick = true;
-            suppressNextContextMenu = true;
-            clearSuppressionTimers();
-            stopTracking(false);
-            onAction('historyBack');
+            triggerRockerAction('back', { isPointer: true, awaitRelease: false });
           }
           return;
         }
 
         isLeftChordPressed = false;
-        if (suppressNextClick) {
-          scheduleClickSuppressionClear();
+        if (clickSuppression.isActive()) {
+          clickSuppression.scheduleClear();
         }
         if (!isTracking) return;
       }
@@ -738,8 +626,8 @@ export function attachGestureController({
         resetWheelAccum();
         if (heldButton === 2) {
           scheduleRightDownClear();
-          if (suppressNextContextMenu) {
-            scheduleContextMenuSuppressionClear();
+          if (contextMenuSuppression.isActive()) {
+            contextMenuSuppression.scheduleClear();
           }
         }
         return;
@@ -754,13 +642,7 @@ export function attachGestureController({
           isActiveOnCurrentPage() &&
           !isBypassModifierActive(event, settings.bypassModifier)
         ) {
-          isRightChordPressed = true;
-          lastPointerRockerTime = Date.now();
-          markRightDownOnPage();
-          suppressNextContextMenu = true;
-          suppressNextClick = true;
-          clearSuppressionTimers();
-          onAction('historyForward');
+          triggerRockerAction('forward', { isPointer: true, awaitRelease: false });
         }
         return;
       }
@@ -770,8 +652,8 @@ export function attachGestureController({
         isRightChordPressed = false;
         resetWheelAccum();
         scheduleRightDownClear();
-        if (suppressNextContextMenu) {
-          scheduleContextMenuSuppressionClear();
+        if (contextMenuSuppression.isActive()) {
+          contextMenuSuppression.scheduleClear();
         }
         return;
       }
@@ -784,8 +666,8 @@ export function attachGestureController({
         isPointerLeftHeld = false;
         isRightChordPressed = false;
         detachPointerHoldListenersIfIdle();
-        if (suppressNextClick) {
-          scheduleClickSuppressionClear();
+        if (clickSuppression.isActive()) {
+          clickSuppression.scheduleClear();
         }
         return;
       }
@@ -824,8 +706,8 @@ export function attachGestureController({
       resetWheelAccum();
       if (heldButton === 2) {
         scheduleRightDownClear();
-        if (suppressNextContextMenu) {
-          scheduleContextMenuSuppressionClear();
+        if (contextMenuSuppression.isActive()) {
+          contextMenuSuppression.scheduleClear();
         }
       }
     }
@@ -833,8 +715,8 @@ export function attachGestureController({
     if (isPointerLeftHeld && (event.button === 0 || (event.buttons & 1) === 0)) {
       isPointerLeftHeld = false;
       isRightChordPressed = false;
-      if (suppressNextClick) {
-        scheduleClickSuppressionClear();
+      if (clickSuppression.isActive()) {
+        clickSuppression.scheduleClear();
       }
     }
 
@@ -872,28 +754,13 @@ export function attachGestureController({
     if (settings.rockerGestures) {
       if (event.button === 0 && (event.buttons & 2) !== 0) {
         event.stopPropagation();
-        isLeftChordPressed = true;
-        lastPointerRockerTime = Date.now();
-        rockerTriggered = true;
-        suppressNextClick = true;
-        suppressNextContextMenu = true;
-        stopTracking(false);
-        awaitRightMouseUpToClearSuppression();
-        awaitLeftMouseUpToClearClickSuppression();
-        onAction('historyBack');
+        triggerRockerAction('back', { isPointer: true, awaitRelease: true });
         return;
       }
 
       if (event.button === 2 && (event.buttons & 1) !== 0) {
         event.stopPropagation();
-        isRightChordPressed = true;
-        lastPointerRockerTime = Date.now();
-        markRightDownOnPage();
-        suppressNextContextMenu = true;
-        suppressNextClick = true;
-        awaitRightMouseUpToClearSuppression();
-        awaitLeftMouseUpToClearClickSuppression();
-        onAction('historyForward');
+        triggerRockerAction('forward', { isPointer: true, awaitRelease: true });
         return;
       }
 
@@ -915,15 +782,12 @@ export function attachGestureController({
     if (event.button !== trigger.button) return;
 
     // macOS/Linux emit `contextmenu` on down; allow a quick double right-click to open it.
-    if (trigger.button === 2 && settings.doubleRightClickContextMenu) {
-      const now = Date.now();
-      if (now - lastRightDownTimestamp <= DOUBLE_RIGHT_CLICK_WINDOW_MS) {
-        lastRightDownTimestamp = 0;
-        suppressNextContextMenu = false;
-        return;
-      }
-      lastRightDownTimestamp = now;
-      suppressNextContextMenu = true;
+    if (
+      trigger.button === 2 &&
+      settings.doubleRightClickContextMenu &&
+      shouldAllowDoubleRightClick(Date.now())
+    ) {
+      return;
     }
 
     // Stop page/canvas drag handlers without preventDefault() so plain right-click still fires contextmenu.
@@ -981,24 +845,13 @@ export function attachGestureController({
     if (settings.rockerGestures) {
       if (event.button === 0 && (event.buttons & 2) !== 0) {
         event.stopPropagation();
-        rockerTriggered = true;
-        suppressNextClick = true;
-        suppressNextContextMenu = true;
-        stopTracking(false);
-        awaitRightMouseUpToClearSuppression();
-        awaitLeftMouseUpToClearClickSuppression();
-        onAction('historyBack');
+        triggerRockerAction('back', { isPointer: false, awaitRelease: true });
         return;
       }
 
       if (event.button === 2 && (event.buttons & 1) !== 0) {
         event.stopPropagation();
-        markRightDownOnPage();
-        suppressNextContextMenu = true;
-        suppressNextClick = true;
-        awaitRightMouseUpToClearSuppression();
-        awaitLeftMouseUpToClearClickSuppression();
-        onAction('historyForward');
+        triggerRockerAction('forward', { isPointer: false, awaitRelease: true });
         return;
       }
     }
@@ -1009,14 +862,12 @@ export function attachGestureController({
 
     if (event.button !== trigger.button) return;
 
-    if (trigger.button === 2 && settings.doubleRightClickContextMenu) {
-      if (now - lastRightDownTimestamp <= DOUBLE_RIGHT_CLICK_WINDOW_MS) {
-        lastRightDownTimestamp = 0;
-        suppressNextContextMenu = false;
-        return;
-      }
-      lastRightDownTimestamp = now;
-      suppressNextContextMenu = true;
+    if (
+      trigger.button === 2 &&
+      settings.doubleRightClickContextMenu &&
+      shouldAllowDoubleRightClick(now)
+    ) {
+      return;
     }
 
     if (trigger.button === 1 && !extractSafeLinkUrl(event.target)) {
@@ -1042,24 +893,24 @@ export function attachGestureController({
 
     clearRightDownState();
 
-    if (!suppressNextContextMenu && !shouldSuppressOrphanedRightRelease) return;
+    if (!contextMenuSuppression.isActive() && !shouldSuppressOrphanedRightRelease) return;
     event.preventDefault();
     event.stopPropagation();
-    suppressNextContextMenu = false;
+    contextMenuSuppression.disarm();
   };
 
   const handleClick = (event: MouseEvent): void => {
-    if (!suppressNextClick) return;
+    if (!clickSuppression.isActive()) return;
     event.preventDefault();
     event.stopPropagation();
-    suppressNextClick = false;
+    clickSuppression.disarm();
   };
 
   const handleAuxClick = (event: MouseEvent): void => {
-    if (!suppressNextAuxClick || event.button !== 1) return;
+    if (!auxClickSuppression.isActive() || event.button !== 1) return;
     event.preventDefault();
     event.stopPropagation();
-    suppressNextAuxClick = false;
+    auxClickSuppression.disarm();
   };
 
   const teardown = (): void => {
@@ -1067,21 +918,16 @@ export function attachGestureController({
     stopTracking(false);
     detachPointerHoldListenersIfIdle();
     overlay.destroy();
-    resetWheelAccum();
+    wheelHandler.teardown();
     clearRightDownState();
-    clearSuppressionTimers();
+    contextMenuSuppression.teardown();
+    clickSuppression.teardown();
+    auxClickSuppression.teardown();
     clearIdleCancelTimer();
     clearCompatTriggerMouseUpSuppression();
     window.removeEventListener('pointerdown', handlePointerDown, true);
     window.removeEventListener('mousedown', handleMouseDown, true);
     window.removeEventListener('mousemove', handleMouseMove, true);
-    window.removeEventListener('pointerup', handleDeferredRightUp, true);
-    window.removeEventListener('mouseup', handleDeferredRightUp, true);
-    window.removeEventListener('pointerup', handleDeferredLeftUp, true);
-    window.removeEventListener('mouseup', handleDeferredLeftUp, true);
-    window.removeEventListener('pointerup', handleDeferredMiddleUp, true);
-    window.removeEventListener('mouseup', handleDeferredMiddleUp, true);
-    window.removeEventListener('wheel', handleWheel, true);
     window.removeEventListener('contextmenu', handleContextMenu, true);
     window.removeEventListener('click', handleClick, true);
     window.removeEventListener('auxclick', handleAuxClick, true);
@@ -1094,15 +940,15 @@ export function attachGestureController({
   window.addEventListener('click', handleClick, true);
   window.addEventListener('auxclick', handleAuxClick, true);
   window.addEventListener('pageshow', handlePageShow);
-  syncWheelListener();
+  wheelHandler.syncListener(settings.wheelGestures);
 
   return {
     updateSettings(next: TrailcastSettings) {
       settings = next;
       if (!isTracking) {
-        recognizer = new GestureRecognizer(next.sensitivity);
+        recognizer.setSensitivity(next.sensitivity);
       }
-      syncWheelListener();
+      wheelHandler.syncListener(settings.wheelGestures);
     },
     showNotice(badge: string, label: string) {
       overlay.flashHud(badge, label, settings.trail);

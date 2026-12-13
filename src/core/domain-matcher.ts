@@ -17,17 +17,22 @@ const RESTRICTED_WEB_HOSTS = new Set([
   'microsoftedge.microsoft.com',
 ]);
 
-export function extractHostname(url: string): string | null {
-  if (!url) return null;
+function parseHttpUrl(rawUrl: string | undefined): URL | null {
+  if (!rawUrl) return null;
   try {
-    const parsed = new URL(url);
+    const parsed = new URL(rawUrl);
     if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
       return null;
     }
-    return parsed.hostname.toLowerCase();
+    return parsed;
   } catch {
     return null;
   }
+}
+
+export function extractHostname(url: string): string | null {
+  const parsed = parseHttpUrl(url);
+  return parsed ? parsed.hostname.toLowerCase() : null;
 }
 
 export function normalizeDomainInput(raw: string): string | null {
@@ -120,15 +125,15 @@ export function toggleSiteExclusion(
       changed: true,
       domain,
       paused: false,
-      excludedDomains: excludedDomains.filter(
-        (item) =>
-          !(
-            domain === item ||
-            domain.endsWith(`.${item}`) ||
-            rawHostname === item ||
-            rawHostname.endsWith(`.${item}`)
-          ),
-      ),
+      excludedDomains: excludedDomains.filter((item) => {
+        const target = item.toLowerCase();
+        return !(
+          domain === target ||
+          domain.endsWith(`.${target}`) ||
+          rawHostname === target ||
+          rawHostname.endsWith(`.${target}`)
+        );
+      }),
     };
   }
 
@@ -145,17 +150,10 @@ export function toggleSiteExclusion(
  * or null when the tab is already at its root or uses a non-web protocol.
  */
 export function resolveSiteRootUrl(rawUrl: string | undefined): string | null {
-  if (!rawUrl) return null;
-  try {
-    const parsed = new URL(rawUrl);
-    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
-      return null;
-    }
-    const rootUrl = `${parsed.origin}/`;
-    return parsed.href === rootUrl ? null : rootUrl;
-  } catch {
-    return null;
-  }
+  const parsed = parseHttpUrl(rawUrl);
+  if (!parsed) return null;
+  const rootUrl = `${parsed.origin}/`;
+  return parsed.href === rootUrl ? null : rootUrl;
 }
 
 /**
@@ -163,24 +161,17 @@ export function resolveSiteRootUrl(rawUrl: string | undefined): string | null {
  * Returns null when already at a clean root or when the URL uses a non-web protocol.
  */
 export function resolveParentUrl(rawUrl: string | undefined): string | null {
-  if (!rawUrl) return null;
-  try {
-    const parsed = new URL(rawUrl);
-    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
-      return null;
-    }
+  const parsed = parseHttpUrl(rawUrl);
+  if (!parsed) return null;
 
-    const segments = parsed.pathname.split('/').filter(Boolean);
-    if (segments.length === 0) {
-      const rootUrl = `${parsed.origin}/`;
-      return parsed.search || parsed.hash ? rootUrl : null;
-    }
-
-    const parentSegments = segments.slice(0, -1);
-    return parentSegments.length === 0
-      ? `${parsed.origin}/`
-      : `${parsed.origin}/${parentSegments.join('/')}/`;
-  } catch {
-    return null;
+  const segments = parsed.pathname.split('/').filter(Boolean);
+  if (segments.length === 0) {
+    const rootUrl = `${parsed.origin}/`;
+    return parsed.search || parsed.hash ? rootUrl : null;
   }
+
+  const parentSegments = segments.slice(0, -1);
+  return parentSegments.length === 0
+    ? `${parsed.origin}/`
+    : `${parsed.origin}/${parentSegments.join('/')}/`;
 }

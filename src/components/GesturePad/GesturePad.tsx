@@ -42,17 +42,26 @@ export function GesturePad({
 }: GesturePadProps) {
   const [sequence, setSequence] = useState(initialSequence);
   const [sandboxAction, setSandboxAction] = useState<string | null>(null);
+  const [isOverflowed, setIsOverflowed] = useState(false);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const recognizerRef = useRef<GestureRecognizer>(new GestureRecognizer(settings.sensitivity));
+  const canvasRectRef = useRef<DOMRect | null>(null);
+  const ctxRef = useRef<CanvasRenderingContext2D | null>(null);
+  const recognizerRef = useRef<GestureRecognizer | null>(null);
   const drawingRef = useRef(false);
   const lastPointRef = useRef<{ x: number; y: number } | null>(null);
 
+  const getRecognizer = useCallback(() => {
+    recognizerRef.current ??= new GestureRecognizer(settings.sensitivity);
+    return recognizerRef.current;
+  }, [settings.sensitivity]);
+
   useEffect(() => {
-    recognizerRef.current = new GestureRecognizer(settings.sensitivity);
+    recognizerRef.current?.setSensitivity(settings.sensitivity);
   }, [settings.sensitivity]);
 
   useEffect(() => {
     setSequence(initialSequence);
+    setIsOverflowed(false);
   }, [initialSequence]);
 
   const updateSequence = useCallback(
@@ -98,11 +107,27 @@ export function GesturePad({
     const x = e.clientX - rect.left;
     const y = e.clientY - rect.top;
 
+    let drawCtx: CanvasRenderingContext2D | null = null;
+    if (settings.trail.enabled) {
+      drawCtx = canvas.getContext('2d');
+      if (drawCtx) {
+        drawCtx.strokeStyle = settings.trail.color;
+        drawCtx.lineWidth = settings.trail.lineWidth;
+        drawCtx.globalAlpha = settings.trail.opacity;
+        drawCtx.lineCap = 'round';
+        drawCtx.lineJoin = 'round';
+      }
+    }
+
     drawingRef.current = true;
+    canvasRectRef.current = rect;
+    ctxRef.current = drawCtx;
     lastPointRef.current = { x, y };
-    recognizerRef.current.reset();
+    setIsOverflowed(false);
+    const recognizer = getRecognizer();
+    recognizer.reset();
     // Use viewport coordinates so modal/canvas layout shifts never inject phantom stroke deltas.
-    recognizerRef.current.start(e.clientX, e.clientY);
+    recognizer.start(e.clientX, e.clientY);
     if (mode === 'record') {
       updateSequence('');
     } else {
@@ -120,30 +145,34 @@ export function GesturePad({
     const canvas = canvasRef.current;
     if (!canvas) return;
 
-    const rect = canvas.getBoundingClientRect();
+    const rect = canvasRectRef.current ?? canvas.getBoundingClientRect();
     const x = e.clientX - rect.left;
     const y = e.clientY - rect.top;
 
-    const changed = recognizerRef.current.move(e.clientX, e.clientY);
+    const recognizer = getRecognizer();
+    const changed = recognizer.move(e.clientX, e.clientY);
     if (changed) {
-      const nextSeq = recognizerRef.current.getSequence();
-      updateSequence(nextSeq);
-      if (mode === 'sandbox') {
-        const actionId = resolveGestureAction(nextSeq, settings, false);
-        setSandboxAction(
-          actionId ? getActionLabel(actionId) : t('hudUnassignedCancel'),
-        );
+      if (recognizer.isOverflowed()) {
+        setIsOverflowed(true);
+        updateSequence('');
+        if (mode === 'sandbox') {
+          setSandboxAction(null);
+        }
+      } else {
+        const nextSeq = recognizer.getSequence();
+        updateSequence(nextSeq);
+        if (mode === 'sandbox') {
+          const actionId = resolveGestureAction(nextSeq, settings, false);
+          setSandboxAction(
+            actionId ? getActionLabel(actionId) : t('hudUnassignedCancel'),
+          );
+        }
       }
     }
 
     if (settings.trail.enabled && lastPointRef.current) {
-      const ctx = canvas.getContext('2d');
+      const ctx = ctxRef.current ?? canvas.getContext('2d');
       if (ctx) {
-        ctx.strokeStyle = settings.trail.color;
-        ctx.lineWidth = settings.trail.lineWidth;
-        ctx.globalAlpha = settings.trail.opacity;
-        ctx.lineCap = 'round';
-        ctx.lineJoin = 'round';
         ctx.beginPath();
         ctx.moveTo(lastPointRef.current.x, lastPointRef.current.y);
         ctx.lineTo(x, y);
@@ -157,18 +186,117 @@ export function GesturePad({
   const handlePointerUp = () => {
     if (!drawingRef.current) return;
     drawingRef.current = false;
+    canvasRectRef.current = null;
+    ctxRef.current = null;
     lastPointRef.current = null;
   };
 
   const appendDirection = (dir: GestureDirection) => {
     if (sequence.length >= 8 || sequence.endsWith(dir)) return;
+    setIsOverflowed(false);
     updateSequence(`${sequence}${dir}`);
   };
 
   const handleClear = () => {
     clearCanvas();
+    setIsOverflowed(false);
     setSandboxAction(null);
     updateSequence('');
+  };
+
+  const renderPreviewContent = () => {
+    if (mode === 'sandbox') {
+      if (!settings.trail.showHud || (!sequence && !isOverflowed)) {
+        const text = isOverflowed
+          ? t('hudInvalidGesture')
+          : sequence
+            ? (sandboxAction ?? t('hudUnassignedCancel'))
+            : t('padEmptyPrompt');
+        return (
+          <span className="text-xs font-medium text-zinc-500 dark:text-zinc-400">{text}</span>
+        );
+      }
+
+      return (
+        <div
+          data-testid="pad-hud"
+          className="inline-flex items-center gap-2.5 rounded-full border border-white/15 bg-zinc-950 px-3.5 py-1.5 text-xs font-medium text-zinc-100 shadow-xs"
+        >
+          {isOverflowed ? (
+            <span className="text-sm font-bold text-zinc-100" aria-hidden="true">
+              ×
+            </span>
+          ) : (
+            <GestureTrailIcon
+              key={sequence}
+              sequence={sequence}
+              color="#ffffff"
+              dotColor={settings.trail.color}
+              size={22}
+              animate
+              animateEntrance={sequence.length <= 1}
+            />
+          )}
+          <span className="h-3.5 w-px bg-white/20" aria-hidden="true" />
+          <span className="flex items-center gap-1.5">
+            <span
+              className={`h-2 w-2 rounded-full ${isOverflowed ? 'opacity-45' : ''}`}
+              style={{ backgroundColor: settings.trail.color }}
+            />
+            <span
+              className={`text-xs font-semibold ${
+                isOverflowed ? 'text-zinc-400' : 'text-zinc-100'
+              }`}
+            >
+              {isOverflowed
+                ? t('hudInvalidGesture')
+                : (sandboxAction ?? t('hudUnassignedCancel'))}
+            </span>
+          </span>
+        </div>
+      );
+    }
+
+    return (
+      <div className="flex items-center gap-2">
+        {settings.trail.showHud && (sequence || isOverflowed) && (
+          <div
+            data-testid="pad-hud"
+            className="inline-flex items-center justify-center rounded-full border border-white/15 bg-zinc-950 px-2.5 py-1 shadow-xs"
+          >
+            {isOverflowed ? (
+              <span className="text-xs font-bold text-zinc-100" aria-hidden="true">
+                ×
+              </span>
+            ) : (
+              <GestureTrailIcon
+                key={sequence}
+                sequence={sequence}
+                color="#ffffff"
+                dotColor={settings.trail.color}
+                size={20}
+                animate
+                animateEntrance={sequence.length <= 1}
+              />
+            )}
+          </div>
+        )}
+        <span
+          data-testid="recorded-sequence"
+          className={`text-xs font-medium ${
+            isOverflowed
+              ? 'text-zinc-500 dark:text-zinc-400'
+              : 'text-zinc-700 dark:text-zinc-200'
+          }`}
+        >
+          {isOverflowed
+            ? t('padInvalidGesture')
+            : sequence
+              ? formatGestureArrows(sequence)
+              : t('padEmptyPrompt')}
+        </span>
+      </div>
+    );
   };
 
   return (
@@ -199,63 +327,7 @@ export function GesturePad({
         data-testid="pad-preview-bar"
         className="flex min-h-[52px] flex-wrap items-center justify-between gap-2 rounded-lg border border-zinc-200 bg-white px-3 py-2 dark:border-zinc-800 dark:bg-zinc-900/70"
       >
-        {mode === 'sandbox' ? (
-          settings.trail.showHud && sequence ? (
-            <div
-              data-testid="pad-hud"
-              className="inline-flex items-center gap-2.5 rounded-full border border-white/15 bg-zinc-950 px-3.5 py-1.5 text-xs font-medium text-zinc-100 shadow-xs"
-            >
-              <GestureTrailIcon
-                key={sequence}
-                sequence={sequence}
-                color="#ffffff"
-                dotColor={settings.trail.color}
-                size={22}
-                animate
-                animateEntrance={sequence.length <= 1}
-              />
-              <span className="h-3.5 w-px bg-white/20" aria-hidden="true" />
-              <span className="flex items-center gap-1.5">
-                <span
-                  className="h-2 w-2 rounded-full"
-                  style={{ backgroundColor: settings.trail.color }}
-                />
-                <span className="text-xs font-semibold text-zinc-100">
-                  {sandboxAction ?? t('hudUnassignedCancel')}
-                </span>
-              </span>
-            </div>
-          ) : (
-            <span className="text-xs font-medium text-zinc-500 dark:text-zinc-400">
-              {sequence ? (sandboxAction ?? t('hudUnassignedCancel')) : t('padEmptyPrompt')}
-            </span>
-          )
-        ) : (
-          <div className="flex items-center gap-2">
-            {settings.trail.showHud && sequence && (
-              <div
-                data-testid="pad-hud"
-                className="inline-flex items-center justify-center rounded-full border border-white/15 bg-zinc-950 px-2.5 py-1 shadow-xs"
-              >
-                <GestureTrailIcon
-                  key={sequence}
-                  sequence={sequence}
-                  color="#ffffff"
-                  dotColor={settings.trail.color}
-                  size={20}
-                  animate
-                  animateEntrance={sequence.length <= 1}
-                />
-              </div>
-            )}
-            <span
-              data-testid="recorded-sequence"
-              className="text-xs font-medium text-zinc-700 dark:text-zinc-200"
-            >
-              {sequence ? formatGestureArrows(sequence) : t('padEmptyPrompt')}
-            </span>
-          </div>
-        )}
+        {renderPreviewContent()}
 
         <span className="text-xs text-zinc-500 dark:text-zinc-400">{t('padDragHint')}</span>
       </div>
@@ -279,7 +351,10 @@ export function GesturePad({
                 type="button"
                 aria-label={t('padBackspaceAria')}
                 disabled={!sequence}
-                onClick={() => updateSequence(sequence.slice(0, -1))}
+                onClick={() => {
+                  setIsOverflowed(false);
+                  updateSequence(sequence.slice(0, -1));
+                }}
                 className="inline-flex h-8 items-center gap-1 rounded-md border border-zinc-200 bg-white px-2.5 text-xs font-medium text-zinc-700 transition hover:bg-zinc-100 disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-rose-600 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700"
               >
                 <Delete className="h-3.5 w-3.5" aria-hidden="true" />

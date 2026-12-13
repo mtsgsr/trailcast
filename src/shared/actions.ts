@@ -43,62 +43,58 @@ export type ActionId =
 
 export interface ActionDefinition {
   id: ActionId;
-  label: string;
   category: ActionCategory;
   linkOnly?: boolean;
 }
 
 export const ACTION_CATALOG: readonly ActionDefinition[] = [
-  { id: 'historyBack', label: 'Back', category: 'navigation' },
-  { id: 'historyForward', label: 'Forward', category: 'navigation' },
-  { id: 'reloadTab', label: 'Reload Page', category: 'navigation' },
-  { id: 'hardReload', label: 'Hard Reload (Bypass Cache)', category: 'navigation' },
-  { id: 'copyUrl', label: 'Copy Page URL', category: 'navigation' },
-  { id: 'copyMarkdownLink', label: 'Copy Markdown Link', category: 'navigation' },
-  { id: 'goToRoot', label: 'Go to Site Home', category: 'navigation' },
-  { id: 'goUpPath', label: 'Go Up One URL Level', category: 'navigation' },
-  { id: 'scrollTop', label: 'Scroll to Top', category: 'scroll' },
-  { id: 'scrollBottom', label: 'Scroll to Bottom', category: 'scroll' },
-  { id: 'scrollPageUp', label: 'Scroll Page Up', category: 'scroll' },
-  { id: 'scrollPageDown', label: 'Scroll Page Down', category: 'scroll' },
-  { id: 'newTab', label: 'New Tab', category: 'tabs' },
-  { id: 'closeTab', label: 'Close Tab', category: 'tabs' },
-  { id: 'reopenClosedTab', label: 'Reopen Closed Tab', category: 'tabs' },
-  { id: 'duplicateTab', label: 'Duplicate Tab', category: 'tabs' },
-  { id: 'previousTab', label: 'Previous Tab', category: 'tabs' },
-  { id: 'nextTab', label: 'Next Tab', category: 'tabs' },
-  { id: 'lastActiveTab', label: 'Switch to Last Active Tab', category: 'tabs' },
-  { id: 'pinTab', label: 'Pin / Unpin Tab', category: 'tabs' },
-  { id: 'muteTab', label: 'Mute / Unmute Tab', category: 'tabs' },
-  { id: 'closeOtherTabs', label: 'Close Other Tabs', category: 'tabs' },
-  { id: 'closeTabsToLeft', label: 'Close Tabs to Left', category: 'tabs' },
-  { id: 'closeTabsToRight', label: 'Close Tabs to Right', category: 'tabs' },
+  { id: 'historyBack', category: 'navigation' },
+  { id: 'historyForward', category: 'navigation' },
+  { id: 'reloadTab', category: 'navigation' },
+  { id: 'hardReload', category: 'navigation' },
+  { id: 'copyUrl', category: 'navigation' },
+  { id: 'copyMarkdownLink', category: 'navigation' },
+  { id: 'goToRoot', category: 'navigation' },
+  { id: 'goUpPath', category: 'navigation' },
+  { id: 'scrollTop', category: 'scroll' },
+  { id: 'scrollBottom', category: 'scroll' },
+  { id: 'scrollPageUp', category: 'scroll' },
+  { id: 'scrollPageDown', category: 'scroll' },
+  { id: 'newTab', category: 'tabs' },
+  { id: 'closeTab', category: 'tabs' },
+  { id: 'reopenClosedTab', category: 'tabs' },
+  { id: 'duplicateTab', category: 'tabs' },
+  { id: 'previousTab', category: 'tabs' },
+  { id: 'nextTab', category: 'tabs' },
+  { id: 'lastActiveTab', category: 'tabs' },
+  { id: 'pinTab', category: 'tabs' },
+  { id: 'muteTab', category: 'tabs' },
+  { id: 'closeOtherTabs', category: 'tabs' },
+  { id: 'closeTabsToLeft', category: 'tabs' },
+  { id: 'closeTabsToRight', category: 'tabs' },
   {
     id: 'openLinkInBackground',
-    label: 'Open Link in Background Tab',
     category: 'links',
     linkOnly: true,
   },
   {
     id: 'openLinkInForeground',
-    label: 'Open Link in Foreground Tab',
     category: 'links',
     linkOnly: true,
   },
   {
     id: 'copyLinkUrl',
-    label: 'Copy Link URL',
     category: 'links',
     linkOnly: true,
   },
-  { id: 'newWindow', label: 'New Window', category: 'windows' },
-  { id: 'newPrivateWindow', label: 'New Private Window', category: 'windows' },
-  { id: 'zoomIn', label: 'Zoom In', category: 'navigation' },
-  { id: 'zoomOut', label: 'Zoom Out', category: 'navigation' },
-  { id: 'zoomReset', label: 'Reset Zoom', category: 'navigation' },
-  { id: 'closeWindow', label: 'Close Window', category: 'windows' },
-  { id: 'detachTab', label: 'Move Tab to New Window', category: 'windows' },
-  { id: 'toggleFullscreen', label: 'Toggle Fullscreen', category: 'windows' },
+  { id: 'newWindow', category: 'windows' },
+  { id: 'newPrivateWindow', category: 'windows' },
+  { id: 'zoomIn', category: 'navigation' },
+  { id: 'zoomOut', category: 'navigation' },
+  { id: 'zoomReset', category: 'navigation' },
+  { id: 'closeWindow', category: 'windows' },
+  { id: 'detachTab', category: 'windows' },
+  { id: 'toggleFullscreen', category: 'windows' },
 ] as const;
 
 const ACTION_MAP: ReadonlyMap<ActionId, ActionDefinition> = new Map(
@@ -181,4 +177,40 @@ export function getBoundShortcuts(
   };
 
   return [...collectFromPool(bindings, false), ...collectFromPool(linkBindings, true)];
+}
+
+const PREVIEW_PRIORITY_IDS: readonly ActionId[] = [
+  'historyBack',
+  'closeTab',
+  'newTab',
+  'reopenClosedTab',
+];
+
+export function getPreviewShortcuts(
+  shortcuts: readonly BoundShortcutItem[],
+  limit = 4,
+): BoundShortcutItem[] {
+  const picked: BoundShortcutItem[] = [];
+  const usedKeys = new Set<string>();
+  const keyOf = (item: BoundShortcutItem) => `${item.isLink ? 'link' : 'std'}-${item.id}`;
+
+  for (const id of PREVIEW_PRIORITY_IDS) {
+    if (picked.length >= limit) break;
+    const match = shortcuts.find((item) => !item.isLink && item.id === id);
+    if (match) {
+      picked.push(match);
+      usedKeys.add(keyOf(match));
+    }
+  }
+
+  for (const item of shortcuts) {
+    if (picked.length >= limit) break;
+    const key = keyOf(item);
+    if (!usedKeys.has(key)) {
+      picked.push(item);
+      usedKeys.add(key);
+    }
+  }
+
+  return picked;
 }

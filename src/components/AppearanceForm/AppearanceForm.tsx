@@ -1,9 +1,11 @@
+import type { UpdateSettingsOptions } from '../../hooks/use-settings';
 import {
   TRAIL_COLOR_SWATCHES,
   type HudPosition,
   type TrailcastSettings,
 } from '../../shared/defaults';
 import { t, type MessageKey } from '../../shared/i18n';
+import { OptionButtonGroup, RangeSliderRow, ToggleRow } from '../FormControls/FormControls';
 import { GesturePad } from '../GesturePad/GesturePad';
 
 const HUD_POSITION_OPTIONS: ReadonlyArray<{ value: HudPosition; labelKey: MessageKey }> = [
@@ -15,7 +17,10 @@ const HUD_POSITION_OPTIONS: ReadonlyArray<{ value: HudPosition; labelKey: Messag
 
 interface AppearanceFormProps {
   settings: TrailcastSettings;
-  onChange: (updater: (prev: TrailcastSettings) => TrailcastSettings) => void;
+  onChange: (
+    updater: (prev: TrailcastSettings) => TrailcastSettings,
+    options?: UpdateSettingsOptions,
+  ) => void;
 }
 
 export function AppearanceForm({ settings, onChange }: AppearanceFormProps) {
@@ -33,74 +38,36 @@ export function AppearanceForm({ settings, onChange }: AppearanceFormProps) {
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <div className="space-y-5 rounded-lg border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900">
           <div className="space-y-3">
-            <label className="flex items-center justify-between gap-3">
-              <span className="text-sm font-medium text-zinc-800 dark:text-zinc-200">
-                {t('showTrailLabel')}
-              </span>
-              <input
-                type="checkbox"
-                checked={settings.trail.enabled}
-                onChange={(e) =>
-                  onChange((prev) => ({
-                    ...prev,
-                    trail: { ...prev.trail, enabled: e.target.checked },
-                  }))
-                }
-                className="h-4 w-4 accent-rose-600"
-              />
-            </label>
+            <ToggleRow
+              align="center"
+              label={t('showTrailLabel')}
+              checked={settings.trail.enabled}
+              onChange={(enabled) =>
+                onChange((prev) => ({ ...prev, trail: { ...prev.trail, enabled } }))
+              }
+            />
 
-            <label className="flex items-center justify-between gap-3">
-              <span className="text-sm font-medium text-zinc-800 dark:text-zinc-200">
-                {t('showHudLabel')}
-              </span>
-              <input
-                type="checkbox"
-                checked={settings.trail.showHud}
-                onChange={(e) =>
-                  onChange((prev) => ({
-                    ...prev,
-                    trail: { ...prev.trail, showHud: e.target.checked },
-                  }))
-                }
-                className="h-4 w-4 accent-rose-600"
-              />
-            </label>
+            <ToggleRow
+              align="center"
+              label={t('showHudLabel')}
+              checked={settings.trail.showHud}
+              onChange={(showHud) =>
+                onChange((prev) => ({ ...prev, trail: { ...prev.trail, showHud } }))
+              }
+            />
 
             {settings.trail.showHud && (
-              <div className="space-y-1.5 pt-1">
-                <span className="block text-xs font-medium text-zinc-600 dark:text-zinc-400">
-                  {t('hudPositionLabel')}
-                </span>
-                <div
-                  className="grid grid-cols-2 gap-1.5 sm:grid-cols-4"
-                  role="group"
-                  aria-label={t('hudPositionLabel')}
-                >
-                  {HUD_POSITION_OPTIONS.map((option) => {
-                    const selected = settings.trail.hudPosition === option.value;
-                    return (
-                      <button
-                        key={option.value}
-                        type="button"
-                        aria-pressed={selected}
-                        onClick={() =>
-                          onChange((prev) => ({
-                            ...prev,
-                            trail: { ...prev.trail, hudPosition: option.value },
-                          }))
-                        }
-                        className={`rounded-md px-2.5 py-1.5 text-xs font-medium transition focus-visible:outline-2 focus-visible:outline-rose-600 ${
-                          selected
-                            ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900'
-                            : 'border border-zinc-200 bg-zinc-50 text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-700'
-                        }`}
-                      >
-                        {t(option.labelKey)}
-                      </button>
-                    );
-                  })}
-                </div>
+              <div className="pt-1">
+                <OptionButtonGroup
+                  label={t('hudPositionLabel')}
+                  labelSize="xs"
+                  options={HUD_POSITION_OPTIONS}
+                  value={settings.trail.hudPosition}
+                  onChange={(hudPosition) =>
+                    onChange((prev) => ({ ...prev, trail: { ...prev.trail, hudPosition } }))
+                  }
+                  columnsClass="grid-cols-2 sm:grid-cols-4"
+                />
               </div>
             )}
           </div>
@@ -142,10 +109,13 @@ export function AppearanceForm({ settings, onChange }: AppearanceFormProps) {
                   aria-label={t('trailColorCustomAria')}
                   value={settings.trail.color}
                   onChange={(e) =>
-                    onChange((prev) => ({
-                      ...prev,
-                      trail: { ...prev.trail, color: e.target.value },
-                    }))
+                    onChange(
+                      (prev) => ({
+                        ...prev,
+                        trail: { ...prev.trail, color: e.target.value },
+                      }),
+                      { debounceMs: 180 },
+                    )
                   }
                   className="h-7 w-8 cursor-pointer rounded border border-zinc-300 bg-transparent p-0.5 dark:border-zinc-700"
                 />
@@ -154,62 +124,36 @@ export function AppearanceForm({ settings, onChange }: AppearanceFormProps) {
           </div>
 
           <div className="space-y-4 border-t border-zinc-200 pt-4 dark:border-zinc-800">
-            <div>
-              <div className="flex justify-between text-sm">
-                <label
-                  htmlFor="trail-width-range"
-                  className="font-medium text-zinc-800 dark:text-zinc-200"
-                >
-                  {t('trailWidthLabel')}
-                </label>
-                <span className="font-mono text-xs text-zinc-500">
-                  {settings.trail.lineWidth}px
-                </span>
-              </div>
-              <input
-                id="trail-width-range"
-                type="range"
-                min={2}
-                max={10}
-                value={settings.trail.lineWidth}
-                onChange={(e) =>
-                  onChange((prev) => ({
-                    ...prev,
-                    trail: { ...prev.trail, lineWidth: Number(e.target.value) },
-                  }))
-                }
-                className="mt-1.5 w-full accent-rose-600"
-              />
-            </div>
+            <RangeSliderRow
+              id="trail-width-range"
+              label={t('trailWidthLabel')}
+              valueLabel={`${settings.trail.lineWidth}px`}
+              min={2}
+              max={10}
+              value={settings.trail.lineWidth}
+              onChange={(lineWidth) =>
+                onChange(
+                  (prev) => ({ ...prev, trail: { ...prev.trail, lineWidth } }),
+                  { debounceMs: 180 },
+                )
+              }
+            />
 
-            <div>
-              <div className="flex justify-between text-sm">
-                <label
-                  htmlFor="trail-opacity-range"
-                  className="font-medium text-zinc-800 dark:text-zinc-200"
-                >
-                  {t('trailOpacityLabel')}
-                </label>
-                <span className="font-mono text-xs text-zinc-500">
-                  {Math.round(settings.trail.opacity * 100)}%
-                </span>
-              </div>
-              <input
-                id="trail-opacity-range"
-                type="range"
-                min={20}
-                max={100}
-                step={5}
-                value={Math.round(settings.trail.opacity * 100)}
-                onChange={(e) =>
-                  onChange((prev) => ({
-                    ...prev,
-                    trail: { ...prev.trail, opacity: Number(e.target.value) / 100 },
-                  }))
-                }
-                className="mt-1.5 w-full accent-rose-600"
-              />
-            </div>
+            <RangeSliderRow
+              id="trail-opacity-range"
+              label={t('trailOpacityLabel')}
+              valueLabel={`${Math.round(settings.trail.opacity * 100)}%`}
+              min={20}
+              max={100}
+              step={5}
+              value={Math.round(settings.trail.opacity * 100)}
+              onChange={(percent) =>
+                onChange(
+                  (prev) => ({ ...prev, trail: { ...prev.trail, opacity: percent / 100 } }),
+                  { debounceMs: 180 },
+                )
+              }
+            />
           </div>
         </div>
 

@@ -1,9 +1,20 @@
-import enMessages from '../../public/_locales/en/messages.json';
+import type enMessages from '../../public/_locales/en/messages.json';
 
 export type MessageKey = keyof typeof enMessages;
+export type FallbackLocaleBundle = Partial<Record<MessageKey, { message: string }>>;
 
 interface BrowserI18nApi {
   getMessage?: (key: string, substitutions?: string | string[]) => string;
+}
+
+let fallbackMessages: FallbackLocaleBundle | null = null;
+
+/**
+ * Registers an in-memory fallback locale table (used by unit tests running
+ * outside a WebExtension runtime so production bundles avoid duplicating English JSON).
+ */
+export function setFallbackMessages(bundle: FallbackLocaleBundle | null): void {
+  fallbackMessages = bundle;
 }
 
 function getNativeI18nApi(): BrowserI18nApi | undefined {
@@ -16,7 +27,7 @@ function getNativeI18nApi(): BrowserI18nApi | undefined {
 
 /**
  * Resolves localized copy through the WebExtension `i18n.getMessage` API,
- * falling back to `public/_locales/en/messages.json` in tests or non-extension runtimes.
+ * falling back to registered test messages or the message key when unavailable.
  */
 export function t(key: MessageKey, ...substitutions: string[]): string {
   const nativeI18n = getNativeI18nApi();
@@ -30,7 +41,7 @@ export function t(key: MessageKey, ...substitutions: string[]): string {
     }
   }
 
-  const template = enMessages[key].message;
+  const template = fallbackMessages?.[key]?.message ?? key;
   if (substitutions.length === 0) {
     return template;
   }

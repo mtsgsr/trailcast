@@ -134,6 +134,12 @@
   "hudUnassignedCancel": {
     "message": "Unassigned · release to cancel"
   },
+  "hudInvalidGesture": {
+    "message": "Invalid gesture (release to cancel)"
+  },
+  "padInvalidGesture": {
+    "message": "Invalid gesture (max 8 directions)"
+  },
   "hudGestureCancelled": {
     "message": "Cancelled"
   },
@@ -217,6 +223,21 @@
   },
   "popupNoGestures": {
     "message": "No gestures assigned yet. Open Settings to bind actions."
+  },
+  "popupShortcutsHeading": {
+    "message": "Shortcuts"
+  },
+  "popupEditGestures": {
+    "message": "Edit"
+  },
+  "popupSearchPlaceholder": {
+    "message": "Filter shortcuts..."
+  },
+  "popupSearchAria": {
+    "message": "Filter shortcuts"
+  },
+  "popupNoSearchMatch": {
+    "message": "No matching gestures."
   },
   "popupShowAll": {
     "message": "Show all ($1)"
@@ -616,6 +637,9 @@
   },
   "errorJsonMustBeObject": {
     "message": "Settings file must contain a JSON object."
+  },
+  "errorImportFileTooLarge": {
+    "message": "Settings file is too large (maximum 1 MB)."
   },
   "errorLoadSettings": {
     "message": "Could not load saved settings."

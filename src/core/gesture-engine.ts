@@ -12,16 +12,21 @@ const DEFAULT_SENSITIVITY: GestureSensitivity = {
 };
 
 export class GestureRecognizer {
-  private readonly sensitivity: GestureSensitivity;
+  private sensitivity: GestureSensitivity;
   private startX = 0;
   private startY = 0;
   private anchorX = 0;
   private anchorY = 0;
   private active = false;
   private tracking = false;
+  private overflowed = false;
   private directions: GestureDirection[] = [];
 
   constructor(sensitivity: GestureSensitivity = DEFAULT_SENSITIVITY) {
+    this.sensitivity = sensitivity;
+  }
+
+  setSensitivity(sensitivity: GestureSensitivity): void {
     this.sensitivity = sensitivity;
   }
 
@@ -32,6 +37,7 @@ export class GestureRecognizer {
     this.anchorY = y;
     this.active = false;
     this.tracking = true;
+    this.overflowed = false;
     this.directions = [];
   }
 
@@ -39,8 +45,10 @@ export class GestureRecognizer {
     if (!this.tracking) return false;
 
     if (!this.active) {
-      const distFromStart = Math.hypot(x - this.startX, y - this.startY);
-      if (distFromStart < this.sensitivity.activationDistance) {
+      const startDx = x - this.startX;
+      const startDy = y - this.startY;
+      const activationSq = this.sensitivity.activationDistance * this.sensitivity.activationDistance;
+      if (startDx * startDx + startDy * startDy < activationSq) {
         return false;
       }
       this.active = true;
@@ -48,9 +56,9 @@ export class GestureRecognizer {
 
     const dx = x - this.anchorX;
     const dy = y - this.anchorY;
-    const segmentDistance = Math.hypot(dx, dy);
+    const minSegmentSq = this.sensitivity.minSegmentDistance * this.sensitivity.minSegmentDistance;
 
-    if (segmentDistance < this.sensitivity.minSegmentDistance) {
+    if (dx * dx + dy * dy < minSegmentSq) {
       return false;
     }
 
@@ -80,6 +88,11 @@ export class GestureRecognizer {
       return true;
     }
 
+    if (!this.overflowed) {
+      this.overflowed = true;
+      return true;
+    }
+
     return false;
   }
 
@@ -87,8 +100,12 @@ export class GestureRecognizer {
     return this.active;
   }
 
+  isOverflowed(): boolean {
+    return this.overflowed;
+  }
+
   getSequence(): string {
-    return this.directions.join('');
+    return this.overflowed ? '' : this.directions.join('');
   }
 
   reset(): void {
@@ -98,6 +115,7 @@ export class GestureRecognizer {
     this.anchorY = 0;
     this.active = false;
     this.tracking = false;
+    this.overflowed = false;
     this.directions = [];
   }
 }

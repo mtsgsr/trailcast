@@ -125,9 +125,9 @@ export const DEFAULT_SETTINGS: TrailcastSettings = {
 };
 
 export const TRAIL_COLOR_SWATCHES = [
-  { name: 'Crimson', labelKey: 'colorCrimson', value: '#E11D48' },
-  { name: 'Sky', labelKey: 'colorSky', value: '#0284C7' },
-  { name: 'Emerald', labelKey: 'colorEmerald', value: '#059669' },
-  { name: 'Amber', labelKey: 'colorAmber', value: '#D97706' },
-  { name: 'Slate', labelKey: 'colorSlate', value: '#475569' },
+  { labelKey: 'colorCrimson', value: '#E11D48' },
+  { labelKey: 'colorSky', value: '#0284C7' },
+  { labelKey: 'colorEmerald', value: '#059669' },
+  { labelKey: 'colorAmber', value: '#D97706' },
+  { labelKey: 'colorSlate', value: '#475569' },
 ] as const;

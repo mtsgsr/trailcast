@@ -134,6 +134,12 @@
   "hudUnassignedCancel": {
     "message": "Sem ação · solte para cancelar"
   },
+  "hudInvalidGesture": {
+    "message": "Gesto inválido (solte para cancelar)"
+  },
+  "padInvalidGesture": {
+    "message": "Gesto inválido (máx. 8 direções)"
+  },
   "hudGestureCancelled": {
     "message": "Cancelado"
   },
@@ -217,6 +223,21 @@
   },
   "popupNoGestures": {
     "message": "Nenhum gesto configurado. Abra as Configurações para atribuir ações."
+  },
+  "popupShortcutsHeading": {
+    "message": "Atalhos"
+  },
+  "popupEditGestures": {
+    "message": "Editar"
+  },
+  "popupSearchPlaceholder": {
+    "message": "Filtrar atalhos..."
+  },
+  "popupSearchAria": {
+    "message": "Filtrar atalhos"
+  },
+  "popupNoSearchMatch": {
+    "message": "Nenhum gesto encontrado."
   },
   "popupShowAll": {
     "message": "Mostrar todos ($1)"
@@ -616,6 +637,9 @@
   },
   "errorJsonMustBeObject": {
     "message": "O arquivo de configurações deve conter um objeto JSON."
+  },
+  "errorImportFileTooLarge": {
+    "message": "O arquivo de configurações é grande demais (máximo de 1 MB)."
   },
   "errorLoadSettings": {
     "message": "Não foi possível carregar as configurações salvas."

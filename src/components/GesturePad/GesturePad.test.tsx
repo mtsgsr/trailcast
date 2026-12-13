@@ -242,4 +242,34 @@ describe('GesturePad', () => {
     expect(canvas.parentElement?.contains(padHud)).toBe(false);
     expect(previewBar.contains(padHud)).toBe(true);
   });
+
+  it('shows invalid-gesture feedback in sandbox mode after exceeding 8 directions', () => {
+    render(<GesturePad mode="sandbox" settings={DEFAULT_SETTINGS} />);
+
+    const canvas = screen.getByLabelText('Test mouse gesture sandbox pad') as HTMLCanvasElement;
+    vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue({
+      x: 100,
+      y: 300,
+      top: 300,
+      left: 100,
+      width: 400,
+      height: 208,
+      right: 500,
+      bottom: 508,
+      toJSON: () => ({}),
+    } as DOMRect);
+
+    let x = 200;
+    let y = 400;
+    dispatchPointer(canvas, 'pointerdown', { button: 2, buttons: 2, clientX: x, clientY: y });
+    for (let i = 0; i < 9; i++) {
+      x += i % 2 === 0 ? 40 : 0;
+      y += i % 2 === 1 ? 40 : 0;
+      dispatchPointer(canvas, 'pointermove', { buttons: 2, clientX: x, clientY: y });
+    }
+
+    const padHud = screen.getByTestId('pad-hud');
+    expect(padHud).toHaveTextContent('Invalid gesture (release to cancel)');
+    expect(padHud).toHaveTextContent('×');
+  });
 });
