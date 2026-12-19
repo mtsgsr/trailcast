@@ -1,6 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Delete, RotateCcw } from 'lucide-react';
-import { GestureRecognizer, resolveGestureAction } from '../../core/gesture-engine';
+import {
+  GestureRecognizer,
+  hasBoundGesturePrefix,
+  resolveGestureAction,
+} from '../../core/gesture-engine';
 import {
   formatGestureArrows,
   getActionLabel,
@@ -41,12 +45,15 @@ export function GesturePad({
   onCancel,
 }: GesturePadProps) {
   const [sequence, setSequence] = useState(initialSequence);
-  const [sandboxAction, setSandboxAction] = useState<string | null>(null);
-  const [isOverflowed, setIsOverflowed] = useState(false);
+  const [sandboxMatch, setSandboxMatch] = useState<{ label: string; matched: boolean } | null>(
+    null,
+  );
+  const [invalidReason, setInvalidReason] = useState<'no-match' | 'overflow' | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const canvasRectRef = useRef<DOMRect | null>(null);
   const ctxRef = useRef<CanvasRenderingContext2D | null>(null);
   const recognizerRef = useRef<GestureRecognizer | null>(null);
+  const sandboxDeadEndRef = useRef(false);
   const drawingRef = useRef(false);
   const lastPointRef = useRef<{ x: number; y: number } | null>(null);
 
@@ -61,7 +68,8 @@ export function GesturePad({
 
   useEffect(() => {
     setSequence(initialSequence);
-    setIsOverflowed(false);
+    setInvalidReason(null);
+    sandboxDeadEndRef.current = false;
   }, [initialSequence]);
 
   const updateSequence = useCallback(
@@ -123,7 +131,8 @@ export function GesturePad({
     canvasRectRef.current = rect;
     ctxRef.current = drawCtx;
     lastPointRef.current = { x, y };
-    setIsOverflowed(false);
+    sandboxDeadEndRef.current = false;
+    setInvalidReason(null);
     const recognizer = getRecognizer();
     recognizer.reset();
     // Use viewport coordinates so modal/canvas layout shifts never inject phantom stroke deltas.
@@ -131,7 +140,7 @@ export function GesturePad({
     if (mode === 'record') {
       updateSequence('');
     } else {
-      setSandboxAction(null);
+      setSandboxMatch(null);
     }
     canvas.setPointerCapture?.(e.pointerId);
   };
@@ -152,20 +161,33 @@ export function GesturePad({
     const recognizer = getRecognizer();
     const changed = recognizer.move(e.clientX, e.clientY);
     if (changed) {
-      if (recognizer.isOverflowed()) {
-        setIsOverflowed(true);
-        updateSequence('');
+      if (mode === 'sandbox' && sandboxDeadEndRef.current) {
+        // Stay in the dead-end × cancel state for the remainder of this stroke.
+      } else if (recognizer.isOverflowed()) {
         if (mode === 'sandbox') {
-          setSandboxAction(null);
+          sandboxDeadEndRef.current = true;
+          setSandboxMatch(null);
         }
+        setInvalidReason('overflow');
+        updateSequence('');
       } else {
         const nextSeq = recognizer.getSequence();
-        updateSequence(nextSeq);
-        if (mode === 'sandbox') {
+        if (mode === 'record') {
+          updateSequence(nextSeq);
+        } else {
           const actionId = resolveGestureAction(nextSeq, settings, false);
-          setSandboxAction(
-            actionId ? getActionLabel(actionId) : t('hudUnassignedCancel'),
-          );
+          if (actionId) {
+            updateSequence(nextSeq);
+            setSandboxMatch({ label: getActionLabel(actionId), matched: true });
+          } else if (hasBoundGesturePrefix(nextSeq, settings, false)) {
+            updateSequence(nextSeq);
+            setSandboxMatch({ label: t('hudUnassignedCancel'), matched: false });
+          } else {
+            sandboxDeadEndRef.current = true;
+            setInvalidReason('no-match');
+            updateSequence('');
+            setSandboxMatch(null);
+          }
         }
       }
     }
@@ -193,36 +215,43 @@ export function GesturePad({
 
   const appendDirection = (dir: GestureDirection) => {
     if (sequence.length >= 8 || sequence.endsWith(dir)) return;
-    setIsOverflowed(false);
+    setInvalidReason(null);
     updateSequence(`${sequence}${dir}`);
   };
 
   const handleClear = () => {
     clearCanvas();
-    setIsOverflowed(false);
-    setSandboxAction(null);
+    sandboxDeadEndRef.current = false;
+    setInvalidReason(null);
+    setSandboxMatch(null);
     updateSequence('');
   };
 
   const renderPreviewContent = () => {
+    const isInvalid = invalidReason !== null;
+    const sandboxInvalidLabel =
+      invalidReason === 'no-match' ? t('hudNoMatchCancel') : t('hudInvalidGesture');
+
     if (mode === 'sandbox') {
-      if (!settings.trail.showHud || (!sequence && !isOverflowed)) {
-        const text = isOverflowed
-          ? t('hudInvalidGesture')
+      if (!settings.trail.showHud || (!sequence && !isInvalid)) {
+        const text = isInvalid
+          ? sandboxInvalidLabel
           : sequence
-            ? (sandboxAction ?? t('hudUnassignedCancel'))
+            ? (sandboxMatch?.label ?? t('hudUnassignedCancel'))
             : t('padEmptyPrompt');
         return (
           <span className="text-xs font-medium text-zinc-500 dark:text-zinc-400">{text}</span>
         );
       }
 
+      const isMuted = isInvalid || sandboxMatch?.matched === false;
+
       return (
         <div
           data-testid="pad-hud"
           className="inline-flex items-center gap-2.5 rounded-full border border-white/15 bg-zinc-950 px-3.5 py-1.5 text-xs font-medium text-zinc-100 shadow-xs"
         >
-          {isOverflowed ? (
+          {isInvalid ? (
             <span className="text-sm font-bold text-zinc-100" aria-hidden="true">
               ×
             </span>
@@ -240,17 +269,15 @@ export function GesturePad({
           <span className="h-3.5 w-px bg-white/20" aria-hidden="true" />
           <span className="flex items-center gap-1.5">
             <span
-              className={`h-2 w-2 rounded-full ${isOverflowed ? 'opacity-45' : ''}`}
+              className={`h-2 w-2 rounded-full ${isMuted ? 'opacity-45' : ''}`}
               style={{ backgroundColor: settings.trail.color }}
             />
             <span
-              className={`text-xs font-semibold ${
-                isOverflowed ? 'text-zinc-400' : 'text-zinc-100'
-              }`}
+              className={`text-xs font-semibold ${isMuted ? 'text-zinc-400' : 'text-zinc-100'}`}
             >
-              {isOverflowed
-                ? t('hudInvalidGesture')
-                : (sandboxAction ?? t('hudUnassignedCancel'))}
+              {isInvalid
+                ? sandboxInvalidLabel
+                : (sandboxMatch?.label ?? t('hudUnassignedCancel'))}
             </span>
           </span>
         </div>
@@ -259,12 +286,12 @@ export function GesturePad({
 
     return (
       <div className="flex items-center gap-2">
-        {settings.trail.showHud && (sequence || isOverflowed) && (
+        {settings.trail.showHud && (sequence || isInvalid) && (
           <div
             data-testid="pad-hud"
             className="inline-flex items-center justify-center rounded-full border border-white/15 bg-zinc-950 px-2.5 py-1 shadow-xs"
           >
-            {isOverflowed ? (
+            {isInvalid ? (
               <span className="text-xs font-bold text-zinc-100" aria-hidden="true">
                 ×
               </span>
@@ -284,12 +311,12 @@ export function GesturePad({
         <span
           data-testid="recorded-sequence"
           className={`text-xs font-medium ${
-            isOverflowed
+            isInvalid
               ? 'text-zinc-500 dark:text-zinc-400'
               : 'text-zinc-700 dark:text-zinc-200'
           }`}
         >
-          {isOverflowed
+          {isInvalid
             ? t('padInvalidGesture')
             : sequence
               ? formatGestureArrows(sequence)
@@ -352,7 +379,7 @@ export function GesturePad({
                 aria-label={t('padBackspaceAria')}
                 disabled={!sequence}
                 onClick={() => {
-                  setIsOverflowed(false);
+                  setInvalidReason(null);
                   updateSequence(sequence.slice(0, -1));
                 }}
                 className="inline-flex h-8 items-center gap-1 rounded-md border border-zinc-200 bg-white px-2.5 text-xs font-medium text-zinc-700 transition hover:bg-zinc-100 disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-rose-600 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700"

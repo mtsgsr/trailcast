@@ -134,6 +134,9 @@
   "hudUnassignedCancel": {
     "message": "Unassigned · release to cancel"
   },
+  "hudNoMatchCancel": {
+    "message": "No matching gesture · release to cancel"
+  },
   "hudInvalidGesture": {
     "message": "Invalid gesture (release to cancel)"
   },

@@ -134,6 +134,9 @@
   "hudUnassignedCancel": {
     "message": "Sem ação · solte para cancelar"
   },
+  "hudNoMatchCancel": {
+    "message": "Nenhum gesto encontrado · solte para cancelar"
+  },
   "hudInvalidGesture": {
     "message": "Gesto inválido (solte para cancelar)"
   },

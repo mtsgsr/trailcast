@@ -1,5 +1,9 @@
 import { extractHostname, isDomainExcluded } from '../core/domain-matcher';
-import { GestureRecognizer, resolveGestureAction } from '../core/gesture-engine';
+import {
+  GestureRecognizer,
+  hasBoundGesturePrefix,
+  resolveGestureAction,
+} from '../core/gesture-engine';
 import {
   formatActionHudLabel,
   formatGestureArrows,
@@ -127,6 +131,7 @@ export function attachGestureController({
   let startTarget: EventTarget | null = null;
   let rockerTriggered = false;
   let wheelTriggered = false;
+  let isDeadEndStroke = false;
   let idleCancelTimer: number | null = null;
   let idleAnchorX = 0;
   let idleAnchorY = 0;
@@ -285,6 +290,7 @@ export function attachGestureController({
     overlayStarted = false;
     startLinkUrl = undefined;
     startTarget = null;
+    isDeadEndStroke = false;
     resetWheelAccum();
     recognizer.reset();
 
@@ -381,14 +387,27 @@ export function attachGestureController({
       overlay.addPoint(clientX, clientY);
 
       if (directionAdded) {
+        if (isDeadEndStroke) return;
+
         if (recognizer.isOverflowed()) {
+          isDeadEndStroke = true;
           overlay.updateHud('×', t('hudInvalidGesture'), true);
         } else {
           const sequence = recognizer.getSequence();
-          const actionId = resolveGestureAction(sequence, settings, Boolean(startLinkUrl));
-          const linkHost = formatLinkHost(startLinkUrl);
-          const label = actionId ? formatActionHudLabel(actionId, linkHost) : null;
-          overlay.updateHud(formatGestureArrows(sequence), label);
+          const isOverLink = Boolean(startLinkUrl);
+          const actionId = resolveGestureAction(sequence, settings, isOverLink);
+          if (actionId) {
+            const linkHost = formatLinkHost(startLinkUrl);
+            overlay.updateHud(
+              formatGestureArrows(sequence),
+              formatActionHudLabel(actionId, linkHost),
+            );
+          } else if (hasBoundGesturePrefix(sequence, settings, isOverLink)) {
+            overlay.updateHud(formatGestureArrows(sequence), null);
+          } else {
+            isDeadEndStroke = true;
+            overlay.updateHud('×', t('hudNoMatchCancel'), true);
+          }
         }
       }
 
@@ -530,6 +549,7 @@ export function attachGestureController({
     clearIdleCancelTimer();
     rockerTriggered = false;
     wheelTriggered = false;
+    isDeadEndStroke = false;
     auxClickSuppression.disarm();
     auxClickSuppression.clearTimer();
     resetWheelAccum();

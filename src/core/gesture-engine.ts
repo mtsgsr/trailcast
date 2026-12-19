@@ -134,3 +134,24 @@ export function resolveGestureAction(
 
   return settings.bindings[sequence] ?? null;
 }
+
+export function hasBoundGesturePrefix(
+  sequence: string,
+  settings: Pick<TrailcastSettings, 'bindings' | 'linkBindings'>,
+  isOverLink: boolean,
+): boolean {
+  if (!sequence) return false;
+
+  if (Object.keys(settings.bindings).some((boundSeq) => boundSeq.startsWith(sequence))) {
+    return true;
+  }
+
+  if (
+    isOverLink &&
+    Object.keys(settings.linkBindings).some((boundSeq) => boundSeq.startsWith(sequence))
+  ) {
+    return true;
+  }
+
+  return false;
+}

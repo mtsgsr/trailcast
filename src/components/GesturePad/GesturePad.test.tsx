@@ -189,11 +189,11 @@ describe('GesturePad', () => {
     expect(screen.getByTestId('recorded-sequence').textContent?.trim()).toBe('→ ↑');
   });
 
-  it('shows cancel cue for unassigned sequences in sandbox mode', () => {
+  it('shows cancel cue for valid unassigned prefix sequences in sandbox mode', () => {
     render(
       <GesturePad
         mode="sandbox"
-        settings={{ ...DEFAULT_SETTINGS, bindings: {} }}
+        settings={{ ...DEFAULT_SETTINGS, bindings: { RU: 'newTab' }, linkBindings: {} }}
       />,
     );
 
@@ -216,6 +216,35 @@ describe('GesturePad', () => {
     const padHud = screen.getByTestId('pad-hud');
     expect(padHud).toHaveTextContent('Unassigned · release to cancel');
     expect(padHud.querySelector('svg[role="img"][aria-label="→"]')).not.toBeNull();
+  });
+
+  it('switches immediately to × on dead-end sequences in sandbox mode', () => {
+    render(
+      <GesturePad
+        mode="sandbox"
+        settings={{ ...DEFAULT_SETTINGS, bindings: {}, linkBindings: {} }}
+      />,
+    );
+
+    const canvas = screen.getByLabelText('Test mouse gesture sandbox pad') as HTMLCanvasElement;
+    vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue({
+      x: 100,
+      y: 300,
+      top: 300,
+      left: 100,
+      width: 400,
+      height: 176,
+      right: 500,
+      bottom: 476,
+      toJSON: () => ({}),
+    } as DOMRect);
+
+    dispatchPointer(canvas, 'pointerdown', { button: 2, buttons: 2, clientX: 200, clientY: 380 });
+    dispatchPointer(canvas, 'pointermove', { buttons: 2, clientX: 260, clientY: 380 });
+
+    const padHud = screen.getByTestId('pad-hud');
+    expect(padHud).toHaveTextContent('No matching gesture · release to cancel');
+    expect(padHud).toHaveTextContent('×');
   });
 
   it('renders the preview HUD in a dedicated bar outside the drawing canvas box', () => {
@@ -244,7 +273,12 @@ describe('GesturePad', () => {
   });
 
   it('shows invalid-gesture feedback in sandbox mode after exceeding 8 directions', () => {
-    render(<GesturePad mode="sandbox" settings={DEFAULT_SETTINGS} />);
+    render(
+      <GesturePad
+        mode="sandbox"
+        settings={{ ...DEFAULT_SETTINGS, bindings: { RDRDRDRD: 'newTab' }, linkBindings: {} }}
+      />,
+    );
 
     const canvas = screen.getByLabelText('Test mouse gesture sandbox pad') as HTMLCanvasElement;
     vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue({

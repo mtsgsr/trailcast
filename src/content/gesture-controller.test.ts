@@ -1697,11 +1697,62 @@ describe('attachGestureController', () => {
     expect(second.onAction).toHaveBeenCalledWith('toggleFullscreen', undefined);
   });
 
+  it('keeps mini-trail HUD on valid unassigned prefixes and switches to × immediately on dead ends', () => {
+    const hudSpy = vi.spyOn(GestureOverlay.prototype, 'updateHud');
+    const onAction = vi.fn();
+    const controller = attachGestureController({
+      initialSettings: {
+        ...DEFAULT_SETTINGS,
+        bindings: { RUL: 'newPrivateWindow' },
+        linkBindings: {},
+      },
+      onAction,
+    });
+    cleanup = controller.teardown;
+
+    document.body.dispatchEvent(
+      createPointerEvent('pointerdown', { button: 2, buttons: 2, clientX: 200, clientY: 200, bubbles: true }),
+    );
+    // R -> valid prefix of RUL
+    window.dispatchEvent(
+      createPointerEvent('pointermove', { buttons: 2, clientX: 250, clientY: 200 }),
+    );
+    expect(hudSpy).toHaveBeenLastCalledWith('→', null);
+
+    // U -> still valid prefix RU
+    window.dispatchEvent(
+      createPointerEvent('pointermove', { buttons: 2, clientX: 250, clientY: 150 }),
+    );
+    expect(hudSpy).toHaveBeenLastCalledWith('→ ↑', null);
+
+    // D -> RUD is a dead end (no bound gesture starts with RUD)
+    window.dispatchEvent(
+      createPointerEvent('pointermove', { buttons: 2, clientX: 250, clientY: 200 }),
+    );
+    expect(hudSpy).toHaveBeenLastCalledWith('×', 'No matching gesture · release to cancel', true);
+    const callsAtDeadEnd = hudSpy.mock.calls.length;
+
+    // Additional turns stay locked in × cancel state without extra HUD updates
+    window.dispatchEvent(
+      createPointerEvent('pointermove', { buttons: 2, clientX: 200, clientY: 200 }),
+    );
+    expect(hudSpy.mock.calls.length).toBe(callsAtDeadEnd);
+
+    window.dispatchEvent(
+      createPointerEvent('pointerup', { button: 2, buttons: 0, clientX: 200, clientY: 200 }),
+    );
+    expect(onAction).not.toHaveBeenCalled();
+  });
+
   it('shows muted invalid-gesture HUD and cancels action after more than 8 directions', () => {
     const hudSpy = vi.spyOn(GestureOverlay.prototype, 'updateHud');
     const onAction = vi.fn();
     const controller = attachGestureController({
-      initialSettings: DEFAULT_SETTINGS,
+      initialSettings: {
+        ...DEFAULT_SETTINGS,
+        bindings: { RDRDRDRD: 'newTab' },
+        linkBindings: {},
+      },
       onAction,
     });
     cleanup = controller.teardown;

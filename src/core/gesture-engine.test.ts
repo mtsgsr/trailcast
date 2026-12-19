@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_SETTINGS } from '../shared/defaults';
-import { GestureRecognizer, resolveGestureAction } from './gesture-engine';
+import {
+  GestureRecognizer,
+  hasBoundGesturePrefix,
+  resolveGestureAction,
+} from './gesture-engine';
 
 describe('GestureRecognizer', () => {
   it('stays inactive below activationDistance', () => {
@@ -178,5 +182,31 @@ describe('resolveGestureAction', () => {
     expect(resolveGestureAction('', DEFAULT_SETTINGS, false)).toBeNull();
     expect(resolveGestureAction('LUR', DEFAULT_SETTINGS, false)).toBeNull();
     expect(resolveGestureAction('LRUD', DEFAULT_SETTINGS, false)).toBeNull();
+  });
+});
+
+describe('hasBoundGesturePrefix', () => {
+  const subset = {
+    bindings: { RUL: 'newPrivateWindow' as const },
+    linkBindings: { RU: 'openLinkInBackground' as const },
+  };
+
+  it('returns true for exact bindings and strict prefixes, respecting link context', () => {
+    expect(hasBoundGesturePrefix('R', subset, false)).toBe(true);
+    expect(hasBoundGesturePrefix('RU', subset, false)).toBe(true);
+    expect(hasBoundGesturePrefix('RUL', subset, false)).toBe(true);
+
+    expect(
+      hasBoundGesturePrefix('R', { bindings: {}, linkBindings: subset.linkBindings }, false),
+    ).toBe(false);
+    expect(
+      hasBoundGesturePrefix('R', { bindings: {}, linkBindings: subset.linkBindings }, true),
+    ).toBe(true);
+  });
+
+  it('returns false for empty or dead-end sequences', () => {
+    expect(hasBoundGesturePrefix('', subset, true)).toBe(false);
+    expect(hasBoundGesturePrefix('D', subset, true)).toBe(false);
+    expect(hasBoundGesturePrefix('RULE', subset, true)).toBe(false);
   });
 });
