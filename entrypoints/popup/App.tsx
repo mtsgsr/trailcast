@@ -124,11 +124,28 @@ export function App() {
     void browser.runtime.openOptionsPage();
   };
 
-  const openOptionsSection = (section: OptionsSectionId) => {
-    const url = `${browser.runtime.getURL('/options.html')}#${section}`;
-    void browser.tabs.create({ url }).catch(() => {
-      void browser.runtime.openOptionsPage();
-    });
+  const openOptionsSection = async (section: OptionsSectionId) => {
+    const baseUrl = browser.runtime.getURL('/options.html');
+    const targetUrl = `${baseUrl}#${section}`;
+
+    try {
+      const existingTabs = await browser.tabs.query({ url: `${baseUrl}*` });
+      const existingTab = existingTabs.find(
+        (tab) => tab.id !== undefined && tab.url?.startsWith(baseUrl),
+      );
+
+      if (existingTab?.id !== undefined) {
+        await browser.tabs.update(existingTab.id, { url: targetUrl, active: true });
+        if (existingTab.windowId !== undefined) {
+          await browser.windows?.update?.(existingTab.windowId, { focused: true }).catch(() => {});
+        }
+        return;
+      }
+
+      await browser.tabs.create({ url: targetUrl });
+    } catch {
+      await browser.runtime.openOptionsPage().catch(() => {});
+    }
   };
 
   const pausedDimClass = settings.enabled ? '' : 'opacity-50 transition-opacity';
@@ -212,7 +229,7 @@ export function App() {
           </span>
           <button
             type="button"
-            onClick={() => openOptionsSection('gestures')}
+            onClick={() => void openOptionsSection('gestures')}
             className="text-[11px] font-medium text-rose-600 transition hover:underline focus-visible:outline-2 focus-visible:outline-rose-600 dark:text-rose-400"
           >
             {t('popupEditGestures')}

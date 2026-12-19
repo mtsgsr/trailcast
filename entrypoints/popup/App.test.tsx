@@ -6,6 +6,8 @@ import { App } from './App';
 
 const mockTabsQuery = vi.fn();
 const mockTabsCreate = vi.fn();
+const mockTabsUpdate = vi.fn();
+const mockWindowsUpdate = vi.fn();
 const mockOpenOptionsPage = vi.fn();
 const mockUseSettings = vi.fn();
 
@@ -14,6 +16,10 @@ vi.mock('wxt/browser', () => ({
     tabs: {
       query: (...args: unknown[]) => mockTabsQuery(...args),
       create: (...args: unknown[]) => mockTabsCreate(...args),
+      update: (...args: unknown[]) => mockTabsUpdate(...args),
+    },
+    windows: {
+      update: (...args: unknown[]) => mockWindowsUpdate(...args),
     },
     runtime: {
       getURL: (path: string) => `chrome-extension://test-id${path}`,
@@ -39,6 +45,8 @@ describe('Popup App', () => {
     vi.clearAllMocks();
     mockTabsQuery.mockResolvedValue([{ url: 'https://example.com/docs' }]);
     mockTabsCreate.mockResolvedValue({});
+    mockTabsUpdate.mockResolvedValue({});
+    mockWindowsUpdate.mockResolvedValue({});
     mockOpenOptionsPage.mockResolvedValue(undefined);
     mockUseSettings.mockReturnValue(makeSettingsState());
   });
@@ -95,13 +103,65 @@ describe('Popup App', () => {
 
   it('opens the Gestures tab in Options when clicking Edit on the shortcuts card', async () => {
     const user = userEvent.setup();
+    mockTabsQuery.mockImplementation((query: { url?: string }) => {
+      if (query.url === 'chrome-extension://test-id/options.html*') {
+        return Promise.resolve([]);
+      }
+      return Promise.resolve([{ url: 'https://example.com/docs' }]);
+    });
     render(<App />);
     await waitFor(() => expect(mockTabsQuery).toHaveBeenCalledTimes(1));
 
     await user.click(screen.getByRole('button', { name: 'Edit' }));
 
-    expect(mockTabsCreate).toHaveBeenCalledWith({
-      url: 'chrome-extension://test-id/options.html#gestures',
+    await waitFor(() => {
+      expect(mockTabsCreate).toHaveBeenCalledWith({
+        url: 'chrome-extension://test-id/options.html#gestures',
+      });
+    });
+    expect(mockTabsUpdate).not.toHaveBeenCalled();
+  });
+
+  it('focuses an existing Options tab and switches it to the Gestures section when clicking Edit', async () => {
+    const user = userEvent.setup();
+    mockTabsQuery.mockImplementation((query: { url?: string }) => {
+      if (query.url === 'chrome-extension://test-id/options.html*') {
+        return Promise.resolve([
+          { id: 42, windowId: 7, url: 'chrome-extension://test-id/options.html#appearance' },
+        ]);
+      }
+      return Promise.resolve([{ url: 'https://example.com/docs' }]);
+    });
+    render(<App />);
+    await waitFor(() => expect(mockTabsQuery).toHaveBeenCalledTimes(1));
+
+    await user.click(screen.getByRole('button', { name: 'Edit' }));
+
+    await waitFor(() => {
+      expect(mockTabsUpdate).toHaveBeenCalledWith(42, {
+        url: 'chrome-extension://test-id/options.html#gestures',
+        active: true,
+      });
+    });
+    expect(mockWindowsUpdate).toHaveBeenCalledWith(7, { focused: true });
+    expect(mockTabsCreate).not.toHaveBeenCalled();
+  });
+
+  it('falls back to openOptionsPage when opening the Gestures tab fails', async () => {
+    const user = userEvent.setup();
+    mockTabsQuery.mockImplementation((query: { url?: string }) => {
+      if (query.url === 'chrome-extension://test-id/options.html*') {
+        return Promise.reject(new Error('tabs query failed'));
+      }
+      return Promise.resolve([{ url: 'https://example.com/docs' }]);
+    });
+    render(<App />);
+    await waitFor(() => expect(mockTabsQuery).toHaveBeenCalledTimes(1));
+
+    await user.click(screen.getByRole('button', { name: 'Edit' }));
+
+    await waitFor(() => {
+      expect(mockOpenOptionsPage).toHaveBeenCalledTimes(1);
     });
   });
 });
