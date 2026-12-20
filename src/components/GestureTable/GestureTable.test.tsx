@@ -67,4 +67,35 @@ describe('GestureTable', () => {
     expect(screen.getByText('No gestures assigned yet.')).toBeInTheDocument();
     expect(screen.queryByText(/no actions match/i)).not.toBeInTheDocument();
   });
+
+  it('moves focus into the Record Gesture modal on open, traps Tab focus, and restores focus on close', async () => {
+    const user = userEvent.setup();
+
+    render(<GestureTable settings={DEFAULT_SETTINGS} onUpdateBindings={vi.fn()} />);
+
+    const editButtons = screen.getAllByRole('button', { name: /edit/i });
+    const triggerButton = editButtons[0]!;
+    await user.click(triggerButton);
+
+    const dialog = screen.getByRole('dialog');
+    expect(dialog.contains(document.activeElement)).toBe(true);
+
+    const focusableButtons = Array.from(
+      dialog.querySelectorAll<HTMLButtonElement>('button:not([disabled])'),
+    );
+    const firstFocusable = focusableButtons[0]!;
+    const lastFocusable = focusableButtons[focusableButtons.length - 1]!;
+
+    expect(firstFocusable).toHaveFocus();
+
+    await user.keyboard('{Shift>}{Tab}{/Shift}');
+    expect(lastFocusable).toHaveFocus();
+
+    await user.keyboard('{Tab}');
+    expect(firstFocusable).toHaveFocus();
+
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(triggerButton).toHaveFocus();
+  });
 });

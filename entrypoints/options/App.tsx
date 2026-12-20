@@ -47,6 +47,7 @@ export function App() {
     () => new URLSearchParams(window.location.search).get('welcome') === '1',
   );
   const [pauseShortcut, setPauseShortcut] = useState<string | null>('Alt+Shift+P');
+  const appVersion = browser.runtime.getManifest?.()?.version;
 
   useEffect(() => {
     document.title = t('optionsTitle');
@@ -112,7 +113,14 @@ export function App() {
           <div className="flex items-center gap-3">
             <img src="/icon/48.png" alt="" className="h-8 w-8 rounded-md" />
             <div>
-              <h1 className="text-base font-semibold tracking-tight">{t('optionsTitle')}</h1>
+              <div className="flex items-center gap-2">
+                <h1 className="text-base font-semibold tracking-tight">{t('optionsTitle')}</h1>
+                {appVersion && (
+                  <span className="rounded bg-zinc-100 px-1.5 py-0.5 font-mono text-[11px] font-medium text-zinc-500 dark:bg-zinc-800 dark:text-zinc-400">
+                    v{appVersion}
+                  </span>
+                )}
+              </div>
               <p className="text-xs text-zinc-500 dark:text-zinc-400">
                 {t('optionsSubtitle')}
               </p>

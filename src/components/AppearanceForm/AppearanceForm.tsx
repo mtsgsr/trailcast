@@ -35,7 +35,7 @@ export function AppearanceForm({ settings, onChange }: AppearanceFormProps) {
         </p>
       </div>
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 lg:items-start">
         <div className="space-y-5 rounded-lg border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900">
           <div className="space-y-3">
             <ToggleRow
@@ -157,7 +157,7 @@ export function AppearanceForm({ settings, onChange }: AppearanceFormProps) {
           </div>
         </div>
 
-        <div className="space-y-3 rounded-lg border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900">
+        <div className="space-y-3 rounded-lg border border-zinc-200 bg-white p-4 lg:sticky lg:top-6 dark:border-zinc-800 dark:bg-zinc-900">
           <h3 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
             {t('liveTestPadHeading')}
           </h3>

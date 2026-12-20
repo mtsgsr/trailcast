@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pencil, Search, X } from 'lucide-react';
 import {
   ACTION_CATALOG,
@@ -29,6 +29,9 @@ const CATEGORIES: ReadonlyArray<{ id: 'all' | ActionCategory; labelKey: MessageK
   { id: 'windows', labelKey: 'category_windows' },
 ];
 
+const FOCUSABLE_SELECTOR =
+  'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
 export function GestureTable({ settings, onUpdateBindings }: GestureTableProps) {
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState<'all' | ActionCategory>('all');
@@ -38,16 +41,55 @@ export function GestureTable({ settings, onUpdateBindings }: GestureTableProps) 
     isLink: boolean;
   } | null>(null);
   const [draftSequence, setDraftSequence] = useState('');
+  const dialogPanelRef = useRef<HTMLDivElement | null>(null);
+  const triggerRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     if (!editingAction) return;
+
+    const getFocusable = () =>
+      Array.from(dialogPanelRef.current?.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR) ?? []);
+
+    const focusableOnOpen = getFocusable();
+    (focusableOnOpen[0] ?? dialogPanelRef.current)?.focus();
+
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         setEditingAction(null);
+        return;
+      }
+
+      if (event.key !== 'Tab') return;
+      const focusable = getFocusable();
+      if (focusable.length === 0) {
+        event.preventDefault();
+        dialogPanelRef.current?.focus();
+        return;
+      }
+
+      const first = focusable[0]!;
+      const last = focusable[focusable.length - 1]!;
+      const active = document.activeElement;
+
+      if (event.shiftKey) {
+        if (active === first || !dialogPanelRef.current?.contains(active)) {
+          event.preventDefault();
+          last.focus();
+        }
+      } else if (active === last || !dialogPanelRef.current?.contains(active)) {
+        event.preventDefault();
+        first.focus();
       }
     };
+
     window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      if (triggerRef.current?.isConnected) {
+        triggerRef.current.focus();
+      }
+      triggerRef.current = null;
+    };
   }, [editingAction]);
 
   const sequenceForAction = useMemo(() => {
@@ -100,6 +142,8 @@ export function GestureTable({ settings, onUpdateBindings }: GestureTableProps) 
   }, [draftSequence, editingAction, settings.bindings, settings.linkBindings]);
 
   const openRecorder = (actionId: ActionId, isLink: boolean) => {
+    triggerRef.current =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const current = sequenceForAction.get(actionId) ?? '';
     setEditingAction({ actionId, isLink });
     setDraftSequence(current);
@@ -247,16 +291,18 @@ export function GestureTable({ settings, onUpdateBindings }: GestureTableProps) 
                       {seq ? t('gesturesEdit') : t('gesturesRecord')}
                     </button>
 
-                    {seq && (
-                      <button
-                        type="button"
-                        aria-label={t('gesturesClearAria', actionLabel)}
-                        onClick={() => handleClearBinding(action.id, isLink)}
-                        className="inline-flex h-7 w-7 items-center justify-center rounded-md text-zinc-400 transition hover:bg-zinc-100 hover:text-rose-600 focus-visible:outline-2 focus-visible:outline-rose-600 dark:hover:bg-zinc-800 dark:hover:text-rose-400"
-                      >
-                        <X className="h-3.5 w-3.5" aria-hidden="true" />
-                      </button>
-                    )}
+                    <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center">
+                      {seq && (
+                        <button
+                          type="button"
+                          aria-label={t('gesturesClearAria', actionLabel)}
+                          onClick={() => handleClearBinding(action.id, isLink)}
+                          className="inline-flex h-7 w-7 items-center justify-center rounded-md text-zinc-400 transition hover:bg-zinc-100 hover:text-rose-600 focus-visible:outline-2 focus-visible:outline-rose-600 dark:hover:bg-zinc-800 dark:hover:text-rose-400"
+                        >
+                          <X className="h-3.5 w-3.5" aria-hidden="true" />
+                        </button>
+                      )}
+                    </span>
                   </div>
                 </li>
               );
@@ -277,7 +323,11 @@ export function GestureTable({ settings, onUpdateBindings }: GestureTableProps) 
           }}
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
         >
-          <div className="w-full max-w-md space-y-4 rounded-xl border border-zinc-200 bg-white p-5 shadow-xl dark:border-zinc-800 dark:bg-zinc-950">
+          <div
+            ref={dialogPanelRef}
+            tabIndex={-1}
+            className="w-full max-w-md space-y-4 rounded-xl border border-zinc-200 bg-white p-5 shadow-xl focus:outline-none dark:border-zinc-800 dark:bg-zinc-950"
+          >
             <div>
               <h3
                 id="record-dialog-title"
